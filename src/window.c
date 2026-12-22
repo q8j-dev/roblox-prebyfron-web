@@ -196,6 +196,12 @@ void web_title(u32 s) {
   while (M16(s, n)) n += 2;
   void *p = malloc(n + 2);
   memcpy(p, (void *)s, n + 2);
-  MAIN_THREAD_ASYNC_EM_ASM({ if (globalThis.document) document.title = UTF16ToString($0); _free($0); }, p);
+  MAIN_THREAD_ASYNC_EM_ASM({
+    let i = $0 >> 1;
+    let t = "";
+    while (HEAPU16[i]) t += String.fromCharCode(HEAPU16[i++]);
+    if (globalThis.document) document.title = t;
+    _free($0);
+  }, p);
 }
 HAND(b64e30) { ENTER; str_new(ecx, "WebGPU"); RET(ecx); }

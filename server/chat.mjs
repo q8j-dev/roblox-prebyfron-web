@@ -25,8 +25,8 @@ export const sources = (player) => [general, system].map((c) => {
   return s;
 });
 
-export function said(own, [text, prefix, metadata, id, channel, source]) {
+export function said(own, [text, prefix, metadata, id, source, channel]) {
   const from = own.find((s) => s.id === source?.id);
   if (!from?.properties.CanSend || from.parent.id !== channel?.id || !text.trim() || [...text].length > 200) return null;
-  return fired(chat, 'ServerToClientMessageReplicateSignal', text, from.owner.properties.DisplayName, metadata, id, from.parent, from, Date.now(), 2);
+  return fired(chat, 'ServerToClientMessageReplicateSignal', text, from.owner.properties.DisplayName, metadata, id, from, from.parent, Date.now(), 2);
 }

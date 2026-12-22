@@ -12,7 +12,9 @@ const readers = {
     const target = link(r);
     const p = properties[r.u16()];
     const version = r.bool() ? r.zigzag() : 0;
-    return { kind: 'change', target, name: p.name, version, value: readValue(r, p.type) };
+    const at = r.at;
+    const value = readValue(r, p.type);
+    return { kind: 'change', target, id: p.id, name: p.name, version, value, raw: r.data.subarray(at, r.at) };
   },
   5: (r) => { r.u8(); const time = r.u64(); skip(r, 4 + 12 + 8); return { kind: 'ping', time }; },
   6: (r) => { r.u8(); const time = r.u64(); skip(r, 4 + 24 + 8); return { kind: 'pong', time }; },
@@ -29,7 +31,10 @@ export function* items(d) {
   r.u8();
   for (let id; r.left() && (id = r.u8());) {
     if (!readers[id]) throw new Error(`no reader for item ${id.toString(16)} in ${d.toString('hex').slice(0, 200)}`);
-    yield readers[id](r);
+    const at = r.at - 1;
+    const item = readers[id](r);
+    item.raw ??= d.subarray(at, r.at);
+    yield item;
   }
 }
 

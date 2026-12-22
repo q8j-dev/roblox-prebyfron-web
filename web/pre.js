@@ -1,3 +1,4 @@
+Module.player = typeof process === 'object' && process.versions && process.versions.node ? process.env.PLAYER || '1' : new URLSearchParams(location.search).get('player') || (typeof document === 'object' ? sessionStorage.player : '1');
 Module.clientFetch = (() => {
   if (typeof process === 'object' && process.versions && process.versions.node) {
     const fs = require('fs');
@@ -32,6 +33,7 @@ Module.clientHttp = (() => {
     const base = process.env.CLIENT_SERVER || 'http://127.0.0.1:8574';
     return (method, url, head, body) => {
       const a = ['-s', '-i', '--max-time', '60', '-X', method, base + route(url)];
+      a.push('-H', 'X-Player: ' + Module.player);
       for (const [k, v] of list(head)) a.push('-H', k + ': ' + v);
       if (body) a.push('--data-binary', '@-');
       if (method === 'HEAD') a.push('-I');
@@ -48,6 +50,7 @@ Module.clientHttp = (() => {
     const x = new XMLHttpRequest();
     x.open(method, route(url), false);
     x.responseType = 'arraybuffer';
+    x.setRequestHeader('X-Player', Module.player);
     for (const [k, v] of list(head)) if (!own.test(k)) x.setRequestHeader(k, v);
     try {
       x.send(body);
@@ -64,7 +67,7 @@ Module.clientSocket = (() => {
   const all = {};
   return {
     open(id) {
-      const s = { ws: new WebSocket(base + '/udp'), wait: [] };
+      const s = { ws: new WebSocket(base + '/udp?player=' + Module.player), wait: [] };
       s.ws.binaryType = 'arraybuffer';
       s.ws.onopen = () => {
         for (const d of s.wait) s.ws.send(d);

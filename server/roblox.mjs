@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { online, playing } from './users.mjs';
 
 const key = fs.readFileSync(new URL('./keys/join.pem', import.meta.url));
 const signed = (o) => {
@@ -18,10 +19,11 @@ const desktop = {
   GameInfoShowMaxPlayers: true, GameInfoShowServers: true, GameInfoShowUpdated: true, SocialLinks: true, SocialGroupLinks: true,
   EnableInGameHomeIcon: true,
 };
-const user = { id: 1, name: 'Player', displayName: 'Player' };
+const me = ({ id, name, displayName }) => ({ id, name, displayName });
+const maker = { id: 1, name: 'Player1' };
 const place = { placeId: 1, universeId: 1, gameId: '00000000-0000-0000-0000-000000000001' };
 const session = JSON.stringify({ SessionId: crypto.randomUUID(), GameId: place.gameId, PlaceId: place.placeId, ClientIpAddress: '127.0.0.1', PlatformTypeId: 5, SessionStarted: new Date().toISOString(), BrowserTrackerId: 1, PartyId: null, Age: 18, Latitude: 0, Longitude: 0, CountryId: 1, LanguageId: 1 });
-export const script = () => ({
+const script = (user) => ({
   ClientPort: 0,
   MachineAddress: '127.0.0.1',
   ServerPort: 53640,
@@ -51,7 +53,7 @@ export const script = () => ({
   UniverseId: place.universeId,
   BaseUrl: 'http://www.roblox.com/',
   ChatStyle: 'ClassicAndBubble',
-  CreatorId: user.id,
+  CreatorId: maker.id,
   CreatorTypeEnum: 'User',
   MembershipType: 'None',
   AccountAge: 1000,
@@ -73,26 +75,26 @@ export const script = () => ({
   AlternateName: '',
   VerifiedAMP: 0,
 });
-const join = () => ({ jobId: place.gameId, status: 2, joinScriptUrl: `https://assetgame.roblox.com/Game/Join.ashx?ticketVersion=2&ticket=1`, authenticationUrl: 'https://www.roblox.com/Login/Negotiate.ashx', authenticationTicket: '1', message: null, queuePosition: 0, joinScript: script() });
+const join = (user) => ({ jobId: place.gameId, status: 2, joinScriptUrl: `https://assetgame.roblox.com/Game/Join.ashx?ticketVersion=2&ticket=1`, authenticationUrl: 'https://www.roblox.com/Login/Negotiate.ashx', authenticationTicket: '1', message: null, queuePosition: 0, joinScript: script(user) });
 const policy = { IsSubjectToChinaPolicies: false, ArePaidRandomItemsRestricted: false, IsPaidItemTradingAllowed: true, AreAdsAllowed: false, AllowedExternalLinkReferences: [] };
-const game = { id: place.universeId, rootPlaceId: place.placeId, name: 'Baseplate', description: '', creator: { id: user.id, name: user.name, type: 'User' }, playing: 1, visits: 0, maxPlayers: 1 };
+const game = { id: place.universeId, rootPlaceId: place.placeId, name: 'Baseplate', description: '', creator: { id: maker.id, name: maker.name, type: 'User' }, visits: 0, maxPlayers: 12 };
 const routes = [
   [/^gameinternationalization\./, /^\/v1\/player-policies-client/, () => json(policy)],
   [/^apis\./, /^\/universal-app-configuration\/v1\/behaviors\/app-policy\//, () => json(desktop)],
   [/^apis\./, /^\/universal-app-configuration\//, () => json({})],
   [/^apis\./, /^\/universes\/v1\/places\/\d+\/universe/, () => json({ universeId: place.universeId })],
-  [/^games\./, /^\/v1\/games/, () => json({ data: [game] })],
-  [/^economy\./, /^\/v2\/assets\/\d+\/details/, () => json({ TargetId: place.placeId, AssetId: place.placeId, ProductId: 0, Name: game.name, Description: '', AssetTypeId: 9, Creator: { Id: user.id, Name: user.name, CreatorType: 'User', CreatorTargetId: user.id }, IconImageAssetId: 0, PriceInRobux: null, IsForSale: false, IsPublicDomain: false })],
+  [/^games\./, /^\/v1\/games/, () => json({ data: [{ ...game, playing: playing().length }] })],
+  [/^economy\./, /^\/v2\/assets\/\d+\/details/, () => json({ TargetId: place.placeId, AssetId: place.placeId, ProductId: 0, Name: game.name, Description: '', AssetTypeId: 9, Creator: { Id: maker.id, Name: maker.name, CreatorType: 'User', CreatorTargetId: maker.id }, IconImageAssetId: 0, PriceInRobux: null, IsForSale: false, IsPublicDomain: false })],
   [/^accountsettings\./, /^\/v1\/users\/get-blocked-users/, () => json({ blockedUserIds: [] })],
   [/^api\./, /^\/users\/\d+\/friends/, () => json([])],
-  [/^gamejoin\./, /^\/v1\/join-/, () => json(join())],
-  [/^www\./, /^\/Game\/PlaceLauncher\.ashx/i, () => json(join())],
-  [/^assetgame\./, /^\/Game\/Join\.ashx/i, () => signed(script())],
+  [/^gamejoin\./, /^\/v1\/join-/, ({ user }) => json(join(user))],
+  [/^www\./, /^\/Game\/PlaceLauncher\.ashx/i, ({ user }) => json(join(user))],
+  [/^assetgame\./, /^\/Game\/Join\.ashx/i, ({ user }) => signed(script(user))],
   [/^clientsettings(cdn)?\./, /^\/v2\/settings(-compressed)?\/application\/(\w+)/, () => json({ applicationSettings: flags })],
   [/^auth\./, /^\/v1\/authentication-ticket\/redeem/, () => json({})],
-  [/^users\./, /^\/v1\/users\/authenticated\/app-launch-info/, () => json({ ...user, isPremium: false, ageBracket: 0, countryCode: 'US' })],
+  [/^users\./, /^\/v1\/users\/authenticated\/app-launch-info/, ({ user }) => json({ ...me(user), isPremium: false, ageBracket: 0, countryCode: 'US' })],
   [/^users\./, /^\/v1\/users\/authenticated\/roles/, () => json({ roles: [] })],
-  [/^users\./, /^\/v1\/users\/authenticated/, () => json(user)],
+  [/^users\./, /^\/v1\/users\/authenticated/, ({ user }) => json(me(user))],
   [/^accountsettings\./, /^\/v1\/email/, () => json({ emailAddress: null, verified: false, canBypassPasswordForEmailUpdate: false })],
   [/^apis\./, /^\/browser-tracker-api\//, () => json({ browserTrackerId: '1' })],
   [/^(ephemeralcounters|ecsv2|metrics)\./, /^\//, () => json({})],

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { answer } from './roblox.mjs';
 import { accept } from './socket.mjs';
 import { connect } from './raknet.mjs';
+import { claim, user } from './users.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -33,7 +34,7 @@ export const server = http.createServer((req, res) => {
     req.on('data', (d) => parts.push(d));
     req.on('end', () => {
       const [, , host, ...rest] = p.split('/');
-      const q = { method: req.method, host, path: '/' + rest.join('/'), query: url.searchParams, headers: req.headers, body: Buffer.concat(parts) };
+      const q = { method: req.method, host, path: '/' + rest.join('/'), query: url.searchParams, headers: req.headers, user: user(req.headers['x-player']), body: Buffer.concat(parts) };
       const r = answer(q);
       console.log(`${req.method} ${host}${q.path}${url.search} ${r.status}`);
       const body = Buffer.isBuffer(r.body) ? r.body : Buffer.from(r.body ?? '');
@@ -42,6 +43,7 @@ export const server = http.createServer((req, res) => {
     });
     return;
   }
+  if (p === '/player') return res.writeHead(200, isolate).end(String(claim(url.searchParams.get('was')).id));
   if (p === '/args') return file(res, path.join(root, 'args'));
   if (p === '/client/image') return file(res, path.join(root, 'build/client.bin'));
   if (p === '/client/index') return file(res, path.join(root, 'build/index.txt'));
@@ -50,5 +52,9 @@ export const server = http.createServer((req, res) => {
   if (p.startsWith('/out/')) return file(res, inside(process.env.OUT || path.join(root, 'build/out'), p.slice(4)));
   file(res, inside(path.join(root, 'web'), p === '/' ? '/index.html' : p));
 });
-server.on('upgrade', (req, socket) => (req.url === '/udp' ? accept(req, socket, connect) : socket.destroy()));
+server.on('upgrade', (req, socket) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname !== '/udp') return socket.destroy();
+  accept(req, socket, (peer) => connect(peer, user(url.searchParams.get('player'))));
+});
 server.listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}`));

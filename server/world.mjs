@@ -66,10 +66,10 @@ export const services = Object.fromEntries([
   'LocalizationService', 'MaterialService', 'JointsService', 'InsertService',
 ].map((n) => [n, service(n)]));
 
-export function globals() {
+export function globals(peer) {
   const w = new Writer().u8(0x81);
   w.bool(false).bool(true).bool(true).bool(true).bool(false).bool(true);
-  w.varint(guest);
+  w.varint(peer);
   const list = Object.values(services);
   w.varint(list.length);
   for (const s of list) {
@@ -94,7 +94,7 @@ export function joinData(instances) {
   for (const i of instances) i.write(w);
   return new Writer().u8(0x0b).u32(instances.length).bytes(compressed(w.done())).done();
 }
-export const player = (id) => new Instance('Player', { Name: 'Player', UserId: id, DisplayName: 'Player', ChatPrivacyMode: 0 }, services.Players);
+export const player = (u) => new Instance('Player', { Name: u.name, UserId: u.id, DisplayName: u.displayName, ChatPrivacyMode: 0 }, services.Players);
 export function created(instance, sent) {
   const w = new Writer().u8(2);
   instance.create(w, sent);
@@ -107,12 +107,17 @@ export function deleted(instance) {
 }
 export function changed(instance, name, v) {
   const p = instance.class.properties.find((q) => q.name === name);
-  instance.properties[name] = v;
+  if (name !== 'Character') instance.properties[name] = v;
   const w = new Writer().u8(3);
   reference(w, instance);
   w.u16(p.id).bool(false);
   value(w, p, v);
   return w.done();
+}
+export function copied(instance, id, raw) {
+  const w = new Writer().u8(3);
+  reference(w, instance);
+  return w.u16(id).bool(false).bytes(raw).done();
 }
 export function fired(instance, name, ...args) {
   const e = instance.class.events.find((q) => q.name === name);

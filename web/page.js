@@ -105,10 +105,11 @@ var Module = {
   if (!crossOriginIsolated) return fail('This page needs cross-origin isolation headers from the local server.');
   const adapter = navigator.gpu && await navigator.gpu.requestAdapter();
   if (!adapter) return fail('This browser has no WebGPU support.');
+  sessionStorage.player = await (await fetch('/player?was=' + (sessionStorage.player ?? ''))).text();
   Module.arguments = (await (await fetch('/args')).text()).trim().split(/\s+/);
   Module.postRun = [start];
   const s = document.createElement('script');
-  s.src = '/out/client.js';
+  s.src = '/out/client.js?player=' + sessionStorage.player;
   s.onerror = () => fail('The client did not load.');
   document.body.append(s);
 })();

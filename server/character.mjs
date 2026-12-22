@@ -60,6 +60,7 @@ export function character(player, parent, spawn, owner) {
     p.NetworkOwnerV3 = owner;
   });
   made.owner = player;
+  new Instance('Animator', {}, made.children.find((c) => c.class.name === 'Humanoid'));
   const part = Object.fromEntries(made.children.map((c) => [c.properties.Name, c]));
   for (const { properties: p } of joints) {
     const joint = part[p.Part1.properties.Name].children.find((c) => c.class.name === 'Motor6D');

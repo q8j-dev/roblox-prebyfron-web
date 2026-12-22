@@ -1,3 +1,4 @@
+import { relayed } from './moves.mjs';
 import { spawnPoint } from './place.mjs';
 import crypto from 'node:crypto';
 import * as world from './world.mjs';
@@ -70,10 +71,21 @@ const ranges = (p, at) => {
   return out;
 };
 
+const joined = new Set();
+let nextPeer = world.guest;
+
+const everyone = (make) => { for (const c of joined) c.write(make(c)); };
+const shared = new Set(['OnCombinedUpdate2']);
+
+const spots = [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [4, 4], [-4, -4], [4, -4], [-4, 4]];
+
 class Connection {
-  constructor(send, port) {
+  constructor(send, port, user) {
     this.sendRaw = send;
     this.port = port;
+    this.user = user;
+    this.peer = nextPeer++;
+    this.moves = 0;
     this.pending = new Map();
     this.seen = new Set();
     this.splits = new Map();
@@ -252,6 +264,7 @@ class Connection {
     }
     if (d[0] === 0x90) this.welcome();
     else if (d[0] === 0x83) for (const i of items(d)) this.item(i);
+    else if (d[0] === 0x1b && d[17] === 0x85) this.moved(d);
   }
   item(i) {
     if (i.kind === 'ping') return this.write(world.data(pong(i.time)));
@@ -262,32 +275,83 @@ class Connection {
     if (i.kind === 'spawn') return this.spawn();
     if (i.name === 'ClientToServerMessageReplicateSignal') {
       const reply = said(this.sources, i.args);
-      return reply && this.write(world.data(reply));
+      return reply && everyone(() => world.data(reply));
     }
     const target = this.character && [...this.character.all()].find((c) => c.id === i.target?.id);
-    if (i.kind === 'delete' && target?.class.name === 'Motor6D') {
+    if (!target) return;
+    if (i.kind === 'delete' && target.class.name === 'Motor6D') {
+      this.others(() => world.data(world.deleted(target)));
       target.remove();
       return this.died();
     }
-    if (i.name === 'NetworkOwnerChanged' && target && i.args[0] !== world.guest) return this.died();
+    if (i.name === 'NetworkOwnerChanged') return i.args[0] !== this.peer && this.died();
+    if (i.kind === 'event' && shared.has(i.name)) this.others(() => world.data(i.raw));
+    if (i.kind === 'change' && shared.has(i.name)) this.others(() => world.data(world.copied(target, i.id, i.raw)));
+  }
+  others(make) {
+    for (const c of joined) if (c !== this) c.write(make(c));
+  }
+  moved(d) {
+    const late = performance.now() - Number(d.readBigUInt64BE(1));
+    this.late = Math.min(this.late ?? late, late);
+    this.last = { time: Math.round(Number(d.readBigUInt64BE(1)) + this.late), body: relayed(d.subarray(17)) };
+    for (const c of joined) if (c !== this) c.move(this);
+  }
+  move(from) {
+    if (!from.last || !from.character) return;
+    const h = Buffer.alloc(17);
+    h[0] = 0x1b;
+    h.writeBigUInt64BE(BigInt(from.last.time), 1);
+    h.writeBigUInt64BE(BigInt(++this.moves), 9);
+    this.write(Buffer.concat([h, from.last.body]), 0);
   }
   died() {
     this.waiting ||= setTimeout(() => {
       this.waiting = null;
-      this.write(world.data(world.deleted(this.character)));
-      this.character.remove();
+      this.vanish();
       this.spawn();
     }, 5000);
   }
+  vanish() {
+    if (!this.character) return;
+    everyone(() => world.data(world.deleted(this.character)));
+    this.character.remove();
+    this.character = this.last = null;
+  }
+  spot() {
+    const [x, y, z] = spawnPoint();
+    const taken = [...joined].filter((c) => c !== this).map((c) => c.place);
+    this.place = Math.max(0, spots.findIndex((_, i) => !taken.includes(i)));
+    const [dx, dz] = spots[this.place];
+    return [x + dx, y, z + dz];
+  }
   spawn() {
-    this.character = character(this.player, world.services.Workspace, spawnPoint(), world.guest);
-    const [model, ...parts] = [...this.character.all()].map((i) => world.created(i, this.strings));
-    this.write(world.data(model, world.changed(this.player, 'Character', this.character), ...parts));
+    this.vanish();
+    this.character = character(this.player, world.services.Workspace, this.spot(), this.peer);
+    everyone((c) => this.show(c));
+  }
+  show(c) {
+    const [model, ...parts] = [...this.character.all()].map((i) => world.created(i, c.strings));
+    return world.data(model, world.changed(this.player, 'Character', this.character), ...parts);
+  }
+  introduce(c) {
+    c.write(world.data(world.created(this.player, c.strings)));
+    c.write(world.data(...this.sources.map((s) => world.created(s, c.strings))));
+    if (this.character) c.write(this.show(c));
+    c.move(this);
+  }
+  leave() {
+    clearTimeout(this.waiting);
+    if (!joined.delete(this)) return;
+    this.vanish();
+    everyone(() => world.data(...this.sources.map((s) => world.deleted(s)), world.deleted(this.player)));
+    for (const s of this.sources) s.remove();
+    this.player.remove();
   }
   welcome() {
     this.write(world.flags());
     this.write(world.definitions());
-    this.write(world.globals());
+    this.write(world.globals(this.peer));
     const settings = Object.values(world.services).flatMap((s) => Object.entries(s.properties).filter(([n]) => n !== 'Name').map(([n, v]) => world.changed(s, n, v)));
     this.write(world.data(...settings));
     const parts = Object.values(world.services).filter((s) => s !== world.services.Players).flatMap((s) => s.children).filter((i) => !i.owner).flatMap((i) => [...i.all()]);
@@ -295,11 +359,16 @@ class Connection {
     this.write(world.data(world.joinData(parts.filter((i) => !scripts(i)))));
     for (const i of parts.filter(scripts)) this.write(world.data(world.created(i, this.strings)));
     this.write(world.data(world.tag(12)));
-    this.player = world.player(1);
+    this.player = world.player(this.user);
     this.write(world.data(world.created(this.player, this.strings)));
     this.write(world.data(...['Backpack', 'StarterGear', 'PlayerGui'].map((n) => world.created(new world.Instance(n, {}, this.player), this.strings))));
     this.sources = sources(this.player);
     this.write(world.data(...this.sources.map((s) => world.created(s, this.strings))));
+    for (const c of joined) {
+      c.introduce(this);
+      this.introduce(c);
+    }
+    joined.add(this);
     this.write(world.data(world.tag(13)));
     this.write(world.data(ping()));
   }
@@ -327,19 +396,18 @@ class Connection {
   }
 }
 
-export function connect(peer) {
+export function connect(peer, user) {
   let c;
+  user.links++;
   const timer = setInterval(() => c?.keys && c.tick(), 500);
   peer.close = () => {
     clearInterval(timer);
-    clearTimeout(c?.waiting);
-    c?.character?.remove();
-    c?.sources?.forEach((s) => s.remove());
-    c?.player?.remove();
+    user.links--;
+    c?.leave();
   };
   peer.message = (d) => {
     const from = d.subarray(0, 6);
-    c ||= new Connection((b) => peer.send(Buffer.concat([from, b])), 49152);
+    c ||= new Connection((b) => peer.send(Buffer.concat([from, b])), 49152, user);
     try {
       c.message(d.subarray(6));
     } catch (e) {

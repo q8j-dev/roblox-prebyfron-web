@@ -593,7 +593,8 @@ u32 wide_to_utf8(u32 cp, u32 fl, u32 s, u32 n, u32 d, u32 dn, u32 def, u32 used)
   return o;
 }
 u32 no_debugger(void) { return 0; }
-void debug_text(u32 s) { web_log("debug: %s", (char *)P(s)); }
+void web_stack(void);
+void debug_text(u32 s) { web_log("debug: %s", (char *)P(s)); if (strstr((char *)P(s), "failed to write to disk")) web_stack(); }
 void debug_text_w(u32 s) {
   char b[1024];
   wide_to_utf8(65001, 0, s, 0xffffffff, (u32)b, sizeof b, 0, 0);

@@ -132,6 +132,7 @@ pub fn learn(im: &Image, d: &mut Disco) -> bool {
             hard.extend(&f.refs);
         }
         falls.extend(&f.falls);
+        falls.extend(f.cfalls.iter().filter(|x| x.1 != 1 && !nr.contains(&x.1) && (x.0 % 16 != 0 || rets.contains(&x.1))).map(|x| x.0));
     }
     for fi in d.finfo.values() {
         hard.extend(fi.unwinds.iter().map(|u| u.1));

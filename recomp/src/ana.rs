@@ -690,6 +690,11 @@ pub fn fixpoint(cx: &Ctx, infos: &mut HashMap<u32, Info>) {
             }
         }
     }
+    for a in taken {
+        if let Some(i) = infos.get_mut(a) {
+            i.out |= EDX;
+        }
+    }
     let mut round = 0;
     let mut dirty: HashSet<u32> = keys.iter().cloned().collect();
     while !dirty.is_empty() {

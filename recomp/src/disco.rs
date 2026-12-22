@@ -30,6 +30,7 @@ pub struct Func {
     pub ninsn: u32,
     pub rets: bool,
     pub falls: Vec<u32>,
+    pub cfalls: Vec<(u32, u32)>,
     pub ijmp: Vec<u32>,
 }
 
@@ -153,6 +154,7 @@ impl Disco {
             }
             let mut dec = Decoder::with_ip(32, im.slice(b), b as u64, DecoderOptions::NONE);
             let mut prevcall = true;
+            let mut callee = 1u32;
             loop {
                 let ip = dec.ip() as u32;
                 if seen.contains_key(&ip) {
@@ -163,6 +165,8 @@ impl Disco {
                     out.tails.push(ip);
                     if !prevcall {
                         out.falls.push(ip);
+                    } else {
+                        out.cfalls.push((ip, callee));
                     }
                     ends.insert(ip);
                     break;
@@ -188,6 +192,7 @@ impl Disco {
                 seen.insert(ip, next);
                 out.ninsn += 1;
                 prevcall = matches!(insn.flow_control(), FlowControl::Call | FlowControl::IndirectCall);
+                callee = if insn.is_call_near() { insn.near_branch32() } else { 0 };
                 for off in 1..insn.len() as u32 {
                     if insn.len() >= 5 && off + 4 <= insn.len() as u32 && im.is_reloc(ip + off) {
                         let v = im.u32(ip + off);

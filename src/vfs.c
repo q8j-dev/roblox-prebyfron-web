@@ -179,6 +179,7 @@ u32 vfs_open(const char *path, u32 mode) {
     u32 up = parent(p);
     if (!(mode & VCREATE) || !up || !nodes[up].dir) {
       errno = ENOENT;
+      if (mode & VCREATE) web_log("no folder for %s %u\n", p, up);
       goto out;
     }
     i = add(p, 0);

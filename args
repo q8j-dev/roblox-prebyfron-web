@@ -1,0 +1,1 @@
+--play -t ticket -j http://www.roblox.com/Game/PlaceLauncher.ashx?request=RequestGame&placeId=1 -b 1 --launchtime=1 --rloc en_us --gloc en_us

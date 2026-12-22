@@ -1,3 +1,184 @@
 #include "web.h"
+#include "window.h"
+#include <emscripten.h>
+#include <emscripten/threading.h>
+#include <stdatomic.h>
+#include <stdlib.h>
+
+WebWindow web_view = {1280, 720, 1, 1920, 1080, 1, 0, 0, 1};
+
+typedef struct Msg {
+  struct Msg *next;
+  u32 hwnd, msg, wp, lp;
+  u32 rec[16];
+} Msg;
+static Msg *head, *tail;
+static atomic_int lock, count;
+
+static void take(void) {
+  while (atomic_exchange(&lock, 1));
+}
+static void give(void) { atomic_store(&lock, 0); }
+
+static void put(Msg *m) {
+  m->next = 0;
+  take();
+  if (tail) tail->next = m;
+  else head = m;
+  tail = m;
+  give();
+  atomic_fetch_add(&count, 1);
+  emscripten_futex_wake(&count, 1 << 30);
+}
+static Msg *get(u32 hwnd, u32 msg) {
+  take();
+  Msg *p = 0, *m = head;
+  while (m && !((!hwnd || m->hwnd == hwnd) && (!msg || m->msg == msg))) p = m, m = m->next;
+  if (m) {
+    if (p) p->next = m->next;
+    else head = m->next;
+    if (tail == m) tail = p;
+  }
+  give();
+  return m;
+}
+u32 web_post(u32 hwnd, u32 msg, u32 wp, u32 lp) {
+  Msg *m = calloc(1, sizeof *m);
+  m->hwnd = hwnd;
+  m->msg = msg;
+  m->wp = wp;
+  m->lp = lp;
+  put(m);
+  return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE void web_event(u32 msg, u32 wp, u32 lp) { web_post(1, msg, wp, lp); }
+EMSCRIPTEN_KEEPALIVE void web_resize(u32 w, u32 h, float dpr, u32 sw, u32 sh) {
+  web_view.w = w;
+  web_view.h = h;
+  web_view.dpr = dpr;
+  web_view.sw = sw;
+  web_view.sh = sh;
+  web_post(1, 5, 0, w | h << 16);
+}
+EMSCRIPTEN_KEEPALIVE void web_focus(u32 on) {
+  web_view.focus = on;
+  web_post(1, 6, on, 0);
+  web_post(1, on ? 7 : 8, 0, 0);
+}
+EMSCRIPTEN_KEEPALIVE void web_mouse(int x, int y, int dx, int dy, u32 buttons, int wheel) {
+  Msg *m = calloc(1, sizeof *m);
+  m->hwnd = 1;
+  m->msg = 0xff;
+  u8 *r = (u8 *)m->rec;
+  *(u16 *)(r + 0x14) = buttons;
+  *(u16 *)(r + 0x16) = wheel;
+  *(int *)(r + 0x1c) = dx;
+  *(int *)(r + 0x20) = dy;
+  *(int *)(r + 0x30) = x;
+  *(int *)(r + 0x34) = y;
+  m->lp = (u32)r;
+  put(m);
+}
+EMSCRIPTEN_KEEPALIVE void web_key(u32 vk, u32 scan, u32 flags, u32 down) {
+  Msg *m = calloc(1, sizeof *m);
+  m->hwnd = 1;
+  m->msg = 0xff;
+  u8 *r = (u8 *)m->rec;
+  *(u32 *)r = 1;
+  *(u16 *)(r + 0x10) = scan;
+  *(u16 *)(r + 0x12) = flags | !down;
+  *(u16 *)(r + 0x16) = vk;
+  *(u32 *)(r + 0x18) = down ? 0x100 : 0x101;
+  m->lp = (u32)r;
+  put(m);
+  web_post(1, down ? 0x100 : 0x101, vk, 0);
+}
+EMSCRIPTEN_KEEPALIVE WebWindow *web_state(void) { return &web_view; }
+
 u32 web_window(void) { return 1; }
-void web_loop(u32 app) { web_log("main loop reached\n"); }
+u32 web_focused(void) { return web_view.focus; }
+void web_lock(u32 on) { web_view.lock = on; }
+void web_cursor(u32 on) { web_view.cursor = on; }
+u32 web_dispatcher(u32 thread) { return 0x10000 + thread; }
+u32 shift_key(u32 scan) { return scan == 0x36 ? 0xa1 : 0xa0; }
+
+u32 f_71fa50(u32, u32);
+u32 f_af72a0(u32, u32);
+static void run_task(Msg *m) { rt_callf(f_af72a0, 0, 0, 7, 0, 0, 0x466, 0, m->lp, (u32)m->rec, 0); }
+void web_loop(u32 app) {
+  u32 me = web_dispatcher(thread_id());
+  (void)app;
+  web_log("main loop reached\n");
+  for (;;) {
+    int n = atomic_load(&count);
+    Msg *m;
+    while ((m = get(0, 0))) {
+      u32 msg = m->msg;
+      if (msg == 0x12) {
+        free(m);
+        return;
+      }
+      if (msg == 0x466) {
+        if (m->hwnd != me) web_log("task for another thread %x\n", m->hwnd);
+        run_task(m);
+      } else
+        rt_callf(f_71fa50, 0, 0, 4, m->hwnd, msg, m->wp, m->lp);
+      free(m);
+    }
+    emscripten_futex_wait(&count, n, 1e9);
+  }
+}
+HAND(af73a0) {
+  ENTER;
+  Msg *m;
+  while ((m = get(M32(ecx, 4), 0x466))) {
+    run_task(m);
+    free(m);
+  }
+  RET(0);
+}
+void web_quit(u32 code) { web_post(1, 0x12, code, 0); }
+u32 web_alert(u32 hwnd, u32 text, u32 title, u32 kind) {
+  (void)hwnd; (void)kind;
+  web_log("message box: %s: %s\n", title ? (char *)title : "", text ? (char *)text : "");
+  return 1;
+}
+u32 web_alert_w(u32 hwnd, u32 text, u32 title, u32 kind) {
+  char b[2048], t[256];
+  b[0] = t[0] = 0;
+  if (text) wide_to_utf8(65001, 0, text, 0xffffffff, (u32)b, sizeof b, 0, 0);
+  if (title) wide_to_utf8(65001, 0, title, 0xffffffff, (u32)t, sizeof t, 0, 0);
+  return web_alert(hwnd, (u32)b, (u32)t, kind);
+}
+u32 web_client_rect(u32 hwnd, u32 r) {
+  (void)hwnd;
+  M32(r, 0) = M32(r, 4) = 0;
+  M32(r, 8) = web_view.w;
+  M32(r, 12) = web_view.h;
+  return 1;
+}
+
+HAND(6f2160) { ENTER; RET(0); }
+HAND(6f23a0) { ENTER; RETN(1, 0); }
+HAND(7301a0) {
+  ENTER;
+  u32 o = ARG(0);
+  M16(o, 0) = web_view.sw;
+  M16(o, 2) = web_view.sh;
+  RETN(1, o);
+}
+HAND(b46260) {
+  ENTER;
+  V x = {0, 0, 0, 0};
+  ((float *)&x)[0] = 96 * web_view.dpr;
+  g_x0 = x;
+  RET(0);
+}
+HAND(71cab0) { ENTER; RETN(2, 0); }
+HAND(72ff00) { ENTER; web_view.full = 1; RET(1); }
+HAND(72fbe0) { ENTER; web_view.full = 0; RET(1); }
+HAND(730320) { ENTER; RET(0); }
+HAND(71c540) { ENTER; RET(str_new(ecx, "")); }
+u32 web_view_w(void) { return web_view.w; }
+u32 web_view_h(void) { return web_view.h; }

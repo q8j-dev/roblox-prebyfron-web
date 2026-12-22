@@ -153,7 +153,6 @@ kernel32_SetErrorMode zero 1
 kernel32_SetUnhandledExceptionFilter zero 1
 kernel32_FormatMessageA message_none 7
 kernel32_FormatMessageW message_none 7
-kernel32_GetVersionExA os_version 1
 kernel32_VerifyVersionInfoA os_version_ok 4
 kernel32_VerifyVersionInfoW os_version_ok 4
 kernel32_IsWow64Process os_not_wow 2
@@ -185,3 +184,10 @@ ws2_32_15 swap16 1
 ws2_32_57 host_name 2
 ws2_32_111 err_get 0
 ws2_32_112 err_set 1 v
+user32_PostMessageA web_post 4
+user32_PostQuitMessage web_quit 1 v
+user32_MessageBoxA web_alert 4
+user32_MessageBoxW web_alert_w 4
+user32_GetClientRect web_client_rect 2
+user32_GetForegroundWindow web_focused 0
+kernel32_GetVersionExA os_version 1

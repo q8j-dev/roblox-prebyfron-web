@@ -1682,6 +1682,9 @@ pub fn emit(e: &Emitter, f: &Func) -> Out {
             nd.m |= nin[s].m;
             lv |= lin[s];
         }
+        if succ[b].is_empty() || !f.tails.is_empty() {
+            lv |= ext(info.out | EDX);
+        }
         let mut needs = vec![Need::default(); k];
         let mut lives = vec![0u32; k];
         for j in (0..k).rev() {

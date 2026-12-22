@@ -242,7 +242,7 @@ pub fn run(im: &Image, start: u32, max: usize) {
             let b = match bk { Some(b) => { m.r[4] -= 4; let p = m.r[4]; m.wr0(p, 4, b); b } None => { let mut v = 0; for k in 0..4 { v |= (m.raw(e + k).unwrap_or(0) as u32) << (8 * k) } v } };
             let q = m.r[4] + 4;
             let mut args = vec![];
-            for k in 0..6u32 {
+            for k in 0..std::env::var("ARGN").map(|x| x.parse().unwrap()).unwrap_or(6u32) {
                 let mut v = 0;
                 for j in 0..4 { v |= (m.raw(q + 4 * k + j).unwrap_or(0) as u32) << (8 * j) }
                 args.push(v);
@@ -407,7 +407,7 @@ pub fn run(im: &Image, start: u32, max: usize) {
                 let t = m.pop();
                 if i.op_count() > 0 { m.r[4] += i.immediate16() as u32; }
                 next = t;
-                if !outside && istext(t) && t != 0xdead0000 {
+                if !outside && istext(t) && t != back && !into.contains(&t) {
                     let mut b = 0;
                     let e = m.r[4];
                     for k in 0..4 { b |= (m.raw(e + k).unwrap_or(0) as u32) << (8 * k) }

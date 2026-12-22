@@ -1,0 +1,3 @@
+#!/bin/sh
+cd "$(dirname "$0")"
+MEM="10:4,28:150df3${MEM:+,$MEM}" ./rc vm $1 ${2:-9000000} 2>/dev/null | grep -E "^CALL|^  read|^  write|returned|left|steps|unsupp" | tail -n +${S:-7} | head -${N:-100}

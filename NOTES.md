@@ -91,7 +91,7 @@ Anti-tamper and anti-cheat:
 - The anti-cheat object is not installed. The code hash object is removed.
 - VMProtect debugger checks are removed in 7d87e0 (5c163ff) and 7d5fb0 (7d64bd).
 - Caller whitelists are removed in ab28d0, ab1f40, 7c3950 and the parent setter 188fbb0. 7c57f0 has one too and is still in place.
-- 18a5ac0 is rewritten by hand. Its padded mode (dl = 1) is not written and stops.
+- 18a5ac0 is rewritten by hand in `src/protected.c`. It looks a name up. With dl = 1 it first turns the name into 30 hidden characters: name[i % length] plus 1e for i = 0, plus de + i for odd i, plus 9e + i for even i.
 - Real VM entries not rewritten yet stop with `VM entry X from function Y`.
 
 System:

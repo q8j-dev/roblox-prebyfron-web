@@ -196,5 +196,5 @@ void web_title(u32 s) {
   while (M16(s, n)) n += 2;
   void *p = malloc(n + 2);
   memcpy(p, (void *)s, n + 2);
-  MAIN_THREAD_ASYNC_EM_ASM({ document.title = UTF16ToString($0); _free($0); }, p);
+  MAIN_THREAD_ASYNC_EM_ASM({ if (globalThis.document) document.title = UTF16ToString($0); _free($0); }, p);
 }

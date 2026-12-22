@@ -145,25 +145,7 @@ HAND(af73a0) {
   RET(0);
 }
 void web_quit(u32 code) { web_post(1, 0x12, code, 0); }
-u32 web_alert(u32 hwnd, u32 text, u32 title, u32 kind) {
-  (void)hwnd; (void)kind;
-  web_log("message box: %s: %s\n", title ? (char *)title : "", text ? (char *)text : "");
-  return 1;
-}
-u32 web_alert_w(u32 hwnd, u32 text, u32 title, u32 kind) {
-  char b[2048], t[256];
-  b[0] = t[0] = 0;
-  if (text) wide_to_utf8(65001, 0, text, 0xffffffff, (u32)b, sizeof b, 0, 0);
-  if (title) wide_to_utf8(65001, 0, title, 0xffffffff, (u32)t, sizeof t, 0, 0);
-  return web_alert(hwnd, (u32)b, (u32)t, kind);
-}
-u32 web_client_rect(u32 hwnd, u32 r) {
-  (void)hwnd;
-  M32(r, 0) = M32(r, 4) = 0;
-  M32(r, 8) = web_view.w;
-  M32(r, 12) = web_view.h;
-  return 1;
-}
+void web_alert(u32 text, u32 title) { web_log("message box: %s: %s\n", title ? (char *)title : "", text ? (char *)text : ""); }
 
 HAND(6f2160) { ENTER; RET(0); }
 HAND(6f23a0) { ENTER; RETN(1, 0); }

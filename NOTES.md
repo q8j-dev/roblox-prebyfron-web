@@ -6,12 +6,14 @@ A static x86 to C recompile of the unpacked Windows client, changed into a web c
 
 1. The client builds, loads in headless Chrome 160 and runs its startup and static constructors. Done, seen in Chrome.
 2. The client's own log works and the main loop runs. Done, seen in Chrome and node.
-3. WebGPU. The device starts on the real GPU in Chrome. No frame drawn by the engine is confirmed yet. A light grey screenshot exists, but it may be a clear colour.
-4. Join. Done in node only: RakNet handshake, schema, services, local player, spawn request, pings. Not run in Chrome yet.
-5. Baseplate. The server sends it and the client reads it without errors in node. Nobody has seen it rendered.
-6. Character. The server sends an R6 character when the client asks for one. The client simulates it in node. Camera, scripts, animation and input are not done.
+3. WebGPU. Done, seen in headless Chrome. `tools/frame.mjs` counted 61 engine frames in one second with 18 draws and 13,389 vertices per frame, and read back the presented texture with 628 colours.
+4. Join. Done, seen in Chrome and node: RakNet handshake, schema, services, local player, spawn request, pings.
+5. Baseplate. Done, seen in Chrome: the studded baseplate from the server is in the read-back texture.
+6. Character. Partly done. The R6 character spawns, falls, stands and renders with its face, name tag and shadow. Camera, control scripts, animation and input are not done, so it cannot walk yet.
 
-Next: run the join in Chrome, count engine draws, read back the presented texture, fix rendering until the baseplate shows. Then remove `src/subst.txt` area by area. Then finish step 6.
+`src/subst.txt` is deleted (195 entries to 0). See "Windows calls" below.
+
+Next: run PlayerScripts and the Animate script, then input, camera and walking.
 
 ## Build and run
 
@@ -27,8 +29,18 @@ Next: run the join in Chrome, count engine draws, read back the presented textur
 - `gen/` is generated and never edited. The exe image sits at its own addresses in wasm memory, so an exe address is a wasm address.
 - `HAND(addr)` in `src/` replaces a whole client function.
 - `src/edits.txt` replaces ranges inside a function: `START-END C code`. The code may use registers, `M8/M16/M32(base, off)` and `goto Ladr;`. The recompiler follows those jumps.
-- `src/subst.txt` maps some imported Windows functions to web functions of ours at the call site, for example critical sections, events, file reads and heap calls. This breaks the rule "no Win32 emulation layer" and has to go. No new entries. Rewrite the client and CRT functions that make the calls, then delete the entries. 195 lines are left.
+- `src/sites.txt` has the same format as `edits.txt` but `tools/rewrite.py` writes it. Never edit it by hand.
 - `src/patch.txt` holds byte patches applied before translation. It is empty.
+
+### Windows calls
+
+The first builds mapped Windows imports to our functions with a list, `src/subst.txt`. That was an emulation layer in small, so the list and the code for it are gone.
+
+- 195 imports were on it. Files, directories, module lookups, streams, the C runtime's threads, thread storage and allocation, GUIDs, random numbers and the first-instance check are rewritten as whole functions (`src/files.c`, `src/crt.c`, `src/sync.c`, `src/os.c`).
+- The compiler copied the rest into its callers: locks alone have about 4,200 call sites. `tools/rewrite.py` changes each of these call sites in the client's code, 8,804 in total, and writes them to `src/sites.txt`. For example `call EnterCriticalSection` becomes `lock_enter(M32(esp,0));esp+=4;`, a heap free becomes `guest_free`, a performance frequency query becomes a store of 10000000, and `GetLastError` becomes 0.
+- The functions those edits call (`src/sync.c`, `src/window.c`, `src/net.c`) take no Windows handles, flags, names or security arguments and set no error codes. The locks still use the 24 bytes the client reserves for them.
+- Any Windows call that is left stops the client and prints its name. Those are in code that has not run yet, or in branches the web client never takes. `gen/imports.txt` lists the imports that generated code still names.
+- `tools/sites.py` finds calls, also through registers and stack slots, and `tools/args.py` collects their arguments. Run both, then `tools/rewrite.py`, after a recompiler change. `tools/slots.py` lists running functions that still read an import. Nine video and voice functions keep lock pointers in esp slots and are not converted.
 
 ### Rules that cost time to learn
 
@@ -140,7 +152,7 @@ System:
 
 - WSAStartup, WSACleanup and the don't-fragment option are removed.
 - The network probe, process list, old log cleanup, crash upload, WebView2 and the updater are off.
-- Every registry read fails. The OS version is fixed at 10.0.19045. The region and environment are empty.
+- Every registry read fails. The OS version is fixed at 10.0.0. The region and environment are empty.
 - DPAPI tokens are stored as plain text in memory. Files are written to memory only and are gone after a reload.
 - Time zone is UTC. The C locale and en-US are the only locales. Resource strings are empty.
 - Message boxes are only logged. `signal()` does nothing. `setjmp` and SEH `__except` blocks stop.
@@ -164,4 +176,4 @@ Input, audio, display:
 
 Temporary, remove before the end:
 
-- Stack print in `debug_text`, "no folder for" log, late texture vtable log, thread wait watchdog.
+- "no folder for" log, late texture vtable log, thread wait watchdog.

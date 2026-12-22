@@ -109,7 +109,7 @@ u32 rt_callf(Fn f, u32 ecx, u32 edx, int n, ...) {
 }
 
 u64 rt_rdtsc(void) { return (u64)(emscripten_get_now() * 3000000.0); }
-void rt_pause(void) { thread_yield(); }
+void rt_pause(void) { time_sleep(0); }
 void rt_cpuid(u32 leaf, u32 sub, u32 *o) {
   o[0] = o[1] = o[2] = o[3] = 0;
   if (leaf == 0) {

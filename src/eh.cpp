@@ -161,13 +161,4 @@ extern "C" void eh_throw(u32 obj, u32 info) {
   g_esp = save;
   rt_uncaught(obj, info);
 }
-extern "C" void raise(u32 code, u32 flags, u32 n, u32 args) {
-  (void)flags;
-  if (code == 0x406D1388) return;
-  if (code == 0xE06D7363 && n >= 3) {
-    eh_throw(M32(args, 4), M32(args, 8));
-    return;
-  }
-  web_log("raise %x", code);
-  rt_trap(code);
-}
+extern "C" HAND(26a06ca) { ENTER; eh_throw(ARG(0), ARG(1)); RETN(2, 0); }

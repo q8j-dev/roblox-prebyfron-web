@@ -121,7 +121,7 @@ u32 net_parse(u32 family, u32 s, u32 ip) { return family == 2 && parse((char *)s
 static void address(u32 p, u32 ip, u32 port) {
   memset((void *)p, 0, 0x1c);
   M16(p, 0) = 2;
-  M16(p, 2) = swap16(port);
+  M16(p, 2) = __builtin_bswap16(port);
   M32(p, 4) = ip;
   M16(p, 0x1c) = port;
 }
@@ -130,7 +130,7 @@ HAND(fa9db0) {
   static u32 info[8], sa[8];
   ENTER;
   address((u32)sa, 0, 0);
-  M16((u32)sa, 2) = swap16(ecx & 0xffff);
+  M16((u32)sa, 2) = __builtin_bswap16(ecx & 0xffff);
   info[1] = 2; info[2] = 2; info[3] = 17; info[4] = 16; info[6] = (u32)sa;
   RET((u32)info);
 }

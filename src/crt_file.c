@@ -230,7 +230,7 @@ HAND(26d47d1) {
 HAND(26c6de5) { ENTER; RET(0); }
 HAND(26cc5c4) {
   ENTER;
-  u32 b = heap_alloc(0, 0, sizeof CLIENT_DIR);
+  u32 b = guest_alloc(sizeof CLIENT_DIR);
   strcpy((char *)b, CLIENT_DIR);
   RET(b);
 }

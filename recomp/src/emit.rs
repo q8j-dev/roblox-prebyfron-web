@@ -238,7 +238,6 @@ fn cond(cc: ConditionCode, st: FS) -> String {
 pub struct Emitter<'a> {
     pub cx: &'a Ctx<'a>,
     pub infos: &'a HashMap<u32, Info>,
-    pub subst: &'a HashMap<String, (String, u32, u8)>,
     pub edits: &'a BTreeMap<u32, (u32, String)>,
 }
 
@@ -1144,20 +1143,6 @@ impl<'a> G<'a> {
                 }
                 if m0 && i.memory_base() == Register::None && i.memory_index() == Register::None && i.segment_prefix() == Register::None {
                     if let Some(n) = self.im.imports.get(&i.memory_displacement32()) {
-                        if let Some((f, c, k)) = self.e.subst.get(n) {
-                            p!("g_esp=esp;{}{}(", if *k == b'v' { "" } else { "eax=" }, f);
-                            for q in 0..*c {
-                                p!("{}M32(esp,{})", if q > 0 { "," } else { "" }, 4 * q);
-                            }
-                            p!(");");
-                            if *c > 0 {
-                                p!("esp+={};", 4 * c);
-                            }
-                            if *k == b'd' {
-                                p!("edx=RG(edx);");
-                            }
-                            return;
-                        }
                         self.o.imps.insert(n.clone());
                         p!("CP(0x{:x})g_esp=esp;eax=imp_{}(ecx,edx);esp=RG(esp);", ra, n);
                         if self.live & EDX != 0 {

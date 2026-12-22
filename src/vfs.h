@@ -25,6 +25,8 @@ u32 vfs_data(u32 h);
 int vfs_stat(const char *path, VStat *s);
 int vfs_fstat(u32 h, VStat *s);
 int vfs_mkdir(const char *path);
+int vfs_mkdirs(const char *path);
+char *path_full(const char *s, char *o);
 int vfs_remove(const char *path);
 int vfs_rename(const char *a, const char *b);
 int vfs_list(const char *dir, int *it, char *name, VStat *s);

@@ -47,14 +47,11 @@ static void raw_unlock(u32 *p) {
 
 typedef struct { u32 dbg; i32 state; i32 rec; u32 owner; u32 sem; u32 spin; } Cs;
 #define CS(p) ((Cs *)(p))
-u32 lock_init(u32 p) {
+void lock_init(u32 p) {
   memset(P(p), 0, 24);
   CS(p)->dbg = 0xffffffff;
   CS(p)->state = -1;
-  return 1;
 }
-u32 lock_init2(u32 p, u32 a) { (void)a; return lock_init(p); }
-u32 lock_init3(u32 p, u32 a, u32 b) { (void)a; (void)b; return lock_init(p); }
 void lock_free(u32 p) { memset(P(p), 0, 24); CS(p)->state = -1; }
 void lock_enter(u32 p) {
   Cs *c = CS(p);
@@ -88,7 +85,6 @@ void lock_leave(u32 p) {
 }
 
 #define SRWX 0x80000000u
-void srw_init(u32 p) { M32(p, 0) = 0; }
 void srw_lock(u32 p) {
   for (;;) {
     u32 v = AL(p);
@@ -112,84 +108,68 @@ void srw_unlock_shared(u32 p) {
   if (AA(p, -1) == 1) fwake((void *)p, INT32_MAX);
 }
 
-void cond_init(u32 p) { M32(p, 0) = 0; }
 void cond_wake(u32 p) { AA(p, 1); fwake((void *)p, 1); }
 void cond_wake_all(u32 p) { AA(p, 1); fwake((void *)p, INT32_MAX); }
 static u32 cw(u32 p, u32 v, u32 ms) {
   int r = fwait((void *)p, v, ms == 0xffffffff ? FOREVER : ms);
-  if (r == -ETIMEDOUT) {
-    err_set(1460);
-    return 0;
-  }
-  return 1;
+  return r != -ETIMEDOUT;
 }
-u32 cond_wait_cs(u32 p, u32 cs, u32 ms) {
+u32 cond_wait(u32 p, u32 cs, u32 ms) {
   u32 v = AL(p);
   lock_leave(cs);
   u32 r = cw(p, v, ms);
   lock_enter(cs);
   return r;
 }
-u32 cond_wait_srw(u32 p, u32 s, u32 ms, u32 fl) {
+u32 cond_wait_srw(u32 p, u32 s, u32 ms) {
   u32 v = AL(p);
-  if (fl & 1) srw_unlock_shared(s); else srw_unlock(s);
+  srw_unlock(s);
   u32 r = cw(p, v, ms);
-  if (fl & 1) srw_lock_shared(s); else srw_lock(s);
+  srw_lock(s);
   return r;
 }
 
-u32 once_begin(u32 p, u32 flags, u32 pending, u32 ctx) {
+void once_begin(u32 p, u32 pending) {
   for (;;) {
     u32 v = AL(p);
-    if ((v & 3) == 2) {
+    if (v == 2) {
       M32(pending, 0) = 0;
-      if (ctx) M32(ctx, 0) = v & ~3u;
-      return 1;
+      return;
     }
-    if (flags & 1) return 0;
     if (v == 0 && CAS((void *)p, 0, 1)) {
       M32(pending, 0) = 1;
-      return 1;
+      return;
     }
     fwait((void *)p, 1, FOREVER);
   }
 }
-u32 once_complete(u32 p, u32 flags, u32 ctx) {
-  AS(p, flags & 4 ? 0 : (ctx | 2));
+void once_end(u32 p, u32 ok) {
+  AS(p, ok ? 2 : 0);
   fwake((void *)p, INT32_MAX);
-  return 1;
 }
 
 static u32 tls_used[256];
 static __thread u32 tls_val[256];
-u32 tls_alloc(void) {
+u32 tls_new(void) {
   for (u32 i = 1; i < 256; i++)
     if (CAS(&tls_used[i], 0, 1)) return i;
   return 0xffffffff;
 }
-u32 tls_get(u32 i) { err_set(0); return i < 256 ? tls_val[i] : 0; }
-u32 tls_set(u32 i, u32 v) { if (i < 256) tls_val[i] = v; return 1; }
-u32 tls_free(u32 i) { if (i < 256) AS(&tls_used[i], 0); return 1; }
-static __thread u32 last_err;
-u32 err_get(void) { return last_err; }
-void err_set(u32 v) { last_err = v; }
-u32 process_id(void) { return 0x1234; }
-u32 process_self(void) { return 0xffffffff; }
+u32 tls_get(u32 i) { return i < 256 ? tls_val[i] : 0; }
+void tls_set(u32 i, u32 v) { if (i < 256) tls_val[i] = v; }
+void tls_free(u32 i) { if (i < 256) AS(&tls_used[i], 0); }
 
+static void yield(void) { static u32 z; fwait(&z, 0, 0.05); }
 void time_sleep(u32 ms) {
-  if (!ms) thread_yield();
+  if (!ms) yield();
   else emscripten_thread_sleep(ms == 0xffffffff ? 1e12 : ms);
 }
-u32 time_sleep_ex(u32 ms, u32 a) { (void)a; time_sleep(ms); return 0; }
-u32 thread_yield(void) { static u32 z; fwait(&z, 0, 0.05); return 1; }
-u32 time_counter(u32 p) { M64(p, 0) = (u64)(emscripten_get_now() * 10000.0) + 100000000ull; return 1; }
-u32 time_frequency(u32 p) { M64(p, 0) = 10000000ull; return 1; }
+u64 time_ticks(void) { return (u64)(emscripten_get_now() * 10000.0) + 100000000ull; }
 u32 time_ms(void) { return (u32)(u64)emscripten_get_now() + 100000; }
-u32 time_ms64(void) { u64 v = (u64)emscripten_get_now() + 100000; SGV(edx, (u32)(v >> 32)) return (u32)v; }
-void time_file(u32 p) { M64(p, 0) = (u64)(emscripten_date_now() * 10000.0) + 116444736000000000ull; }
-u32 time_period(u32 n) { (void)n; return 0; }
+u64 time_ms64(void) { return (u64)emscripten_get_now() + 100000; }
+u64 time_date(void) { return (u64)(emscripten_date_now() * 10000.0) + 116444736000000000ull; }
 
-enum { EVENT = 0x45564e54, SEM, MUTEX, THREAD, TIMER, OTHER };
+enum { EVENT = 0x45564e54, SEM, MUTEX, THREAD };
 typedef struct {
   u32 magic;
   u32 seq;
@@ -199,8 +179,7 @@ typedef struct {
   u32 manual;
   u32 owner;
   u32 refs;
-  u32 fn, arg, stack, tid, code, suspended;
-  double due;
+  u32 fn, arg, stack, tid, suspended;
 } Obj;
 #define OBJ(h) ((Obj *)(h))
 static u32 wait_gen;
@@ -211,7 +190,7 @@ static Obj *mk(u32 m) {
   o->refs = 1;
   return o;
 }
-static int isobj(u32 h) { return h > 0x5C00000 && h != 0xffffffff && h != 0xfffffffe && !(h & 7) && OBJ(h)->magic >= EVENT && OBJ(h)->magic <= OTHER; }
+static int isobj(u32 h) { return h > 0x5C00000 && h != 0xffffffff && h != 0xfffffffe && !(h & 7) && OBJ(h)->magic >= EVENT && OBJ(h)->magic <= THREAD; }
 static void bump(Obj *o) {
   AA(&o->seq, 1);
   fwake(&o->seq, INT32_MAX);
@@ -220,13 +199,11 @@ static void bump(Obj *o) {
     fwake(&wait_gen, INT32_MAX);
   }
 }
-u32 event_new(u32 sa, u32 manual, u32 init, u32 name) {
+u32 event_new(u32 manual, u32 init) {
   Obj *o = mk(EVENT);
-  (void)sa; (void)name;
   o->manual = manual;
   o->count = init ? 1 : 0;
   o->max = 1;
-  err_set(0);
   return (u32)o;
 }
 u32 event_set(u32 h) {
@@ -237,15 +214,12 @@ u32 event_set(u32 h) {
   return 1;
 }
 u32 event_reset(u32 h) { if (!isobj(h)) return 0; AS(&OBJ(h)->count, 0); return 1; }
-u32 sem_new(u32 sa, u32 init, u32 max, u32 name) {
+u32 sem_new(u32 init, u32 max) {
   Obj *o = mk(SEM);
-  (void)sa; (void)name;
   o->count = init;
   o->max = max;
-  err_set(0);
   return (u32)o;
 }
-u32 sem_new_ex(u32 sa, u32 init, u32 max, u32 name, u32 fl, u32 acc) { (void)fl; (void)acc; return sem_new(sa, init, max, name); }
 u32 sem_release(u32 h, u32 n, u32 prev) {
   if (!isobj(h)) return 0;
   Obj *o = OBJ(h);
@@ -253,7 +227,6 @@ u32 sem_release(u32 h, u32 n, u32 prev) {
   i32 c = o->count;
   if (c + (i32)n > o->max) {
     raw_unlock(&o->lk);
-    err_set(298);
     return 0;
   }
   AS(&o->count, c + n);
@@ -262,17 +235,14 @@ u32 sem_release(u32 h, u32 n, u32 prev) {
   bump(o);
   return 1;
 }
-u32 mutex_new(u32 sa, u32 own, u32 name) {
+u32 mutex_new(u32 own) {
   Obj *o = mk(MUTEX);
-  (void)sa; (void)name;
   if (own) {
     o->owner = thread_id();
     o->count = 1;
   }
-  err_set(0);
   return (u32)o;
 }
-u32 mutex_new_ex(u32 sa, u32 name, u32 fl, u32 acc) { (void)acc; return mutex_new(sa, fl & 1, name); }
 u32 mutex_release(u32 h) {
   if (!isobj(h)) return 0;
   Obj *o = OBJ(h);
@@ -282,32 +252,10 @@ u32 mutex_release(u32 h) {
   bump(o);
   return 1;
 }
-u32 timer_new(u32 sa, u32 manual, u32 name) {
-  Obj *o = mk(TIMER);
-  (void)sa; (void)name;
-  o->manual = manual;
-  err_set(0);
-  return (u32)o;
-}
-u32 timer_set(u32 h, u32 due, u32 period, u32 fn, u32 arg, u32 resume) {
-  if (!isobj(h)) return 0;
-  Obj *o = OBJ(h);
-  i64 d = M64(due, 0);
-  (void)period; (void)fn; (void)arg; (void)resume;
-  raw_lock(&o->lk);
-  o->due = emscripten_get_now() + (d <= 0 ? -d / 10000.0 : d / 10000.0 - 11644473600000.0 - emscripten_date_now());
-  o->count = 1;
-  raw_unlock(&o->lk);
-  bump(o);
-  return 1;
-}
-static __thread u32 my_obj;
-u32 handle_dup(u32 p, u32 h, u32 q, u32 out, u32 acc, u32 inh, u32 opt) {
-  (void)p; (void)q; (void)acc; (void)inh; (void)opt;
+u32 sync_share(u32 h) {
   if (h == 0xfffffffe) h = my_obj;
   if (isobj(h)) AA(&OBJ(h)->refs, 1);
-  if (out) M32(out, 0) = h;
-  return 1;
+  return h;
 }
 static int take(Obj *o) {
   int r = 0;
@@ -326,24 +274,14 @@ static int take(Obj *o) {
       if (!o->owner || o->owner == thread_id()) o->owner = thread_id(), o->count++, r = 1;
       break;
     case THREAD: r = o->count; break;
-    case TIMER:
-      if (o->count && emscripten_get_now() >= o->due) {
-        r = 1;
-        if (!o->manual) o->count = 0;
-      }
-      break;
-    default: r = 1;
   }
   raw_unlock(&o->lk);
   return r;
 }
 u32 wait_one(u32 h, u32 ms) {
   if (!isobj(h)) {
-    if (h == 0xffffffff || h == 0xfffffffe) {
-      time_sleep(ms);
-      return 258;
-    }
-    err_set(6);
+    web_log("wait on %x, which is not a sync object", h);
+    rt_backtrace();
     return 0xffffffff;
   }
   Obj *o = OBJ(h);
@@ -354,14 +292,9 @@ u32 wait_one(u32 h, u32 ms) {
     if (!ms) return 258;
     double left = end - emscripten_get_now();
     if (left <= 0) return 258;
-    if (o->magic == TIMER && o->count) {
-      double t = o->due - emscripten_get_now();
-      left = t < left ? t : left;
-    }
     if (left > 0) fwait(&o->seq, s, left);
   }
 }
-u32 wait_one_ex(u32 h, u32 ms, u32 al) { (void)al; return wait_one(h, ms); }
 u32 wait_many(u32 n, u32 hs, u32 all, u32 ms) {
   double end = ms == 0xffffffff ? FOREVER : emscripten_get_now() + ms;
   u32 r = 258;
@@ -388,34 +321,21 @@ u32 wait_many(u32 n, u32 hs, u32 all, u32 ms) {
     }
     double left = end - emscripten_get_now();
     if (left <= 0) break;
-    for (u32 i = 0; i < n; i++) {
-      Obj *o = OBJ(M32(hs, 4 * i));
-      if (isobj((u32)o) && o->magic == TIMER && o->count) {
-        double t = o->due - emscripten_get_now();
-        left = t < left ? t : left;
-      }
-    }
     if (left > 0) fwait(&wait_gen, g, left);
   }
 out:
   AA(&multi_waiters, -1);
   return r;
 }
-u32 wait_many_ex(u32 n, u32 hs, u32 all, u32 ms, u32 al) { (void)al; return wait_many(n, hs, all, ms); }
 static void unref(Obj *o) {
   if (AA(&o->refs, -1) == 1) {
     o->magic = 0;
     free(o);
   }
 }
-u32 handle_close(u32 h) {
-  if (vfs_is(h)) {
-    vfs_close(h);
-    return 1;
-  }
-  if (!isobj(h)) return 1;
-  unref(OBJ(h));
-  return 1;
+void sync_free(u32 h) {
+  if (isobj(h)) unref(OBJ(h));
+  else if (vfs_is(h)) web_log("file %x freed as a sync object", h), rt_backtrace();
 }
 
 extern void rt_tls_callbacks(u32 reason);
@@ -437,25 +357,23 @@ void thread_exit(u32 code) {
   Obj *o = OBJ(my_obj);
   rt_tls_callbacks(3);
   rt_thread_free();
+  (void)code;
   if (o) {
-    o->code = code;
     AS(&o->count, 1);
     bump(o);
     unref(o);
   }
   pthread_exit(0);
 }
-u32 thread_new(u32 sa, u32 stack, u32 fn, u32 arg, u32 flags, u32 pid) {
+u32 thread_new(u32 fn, u32 arg, u32 stack, u32 paused, u32 id) {
   Obj *o = mk(THREAD);
-  (void)sa;
   o->refs = 2;
   o->fn = fn;
   o->arg = arg;
   o->stack = stack < 0x100000 ? 0x100000 : stack;
   o->tid = AA(&next_tid, 4);
-  o->code = 259;
-  o->suspended = flags & 4 ? 1 : 0;
-  if (pid) M32(pid, 0) = o->tid;
+  o->suspended = paused != 0;
+  if (id) M32(id, 0) = o->tid;
   pthread_attr_t at;
   pthread_attr_init(&at);
   pthread_attr_setstacksize(&at, 1 << 20);
@@ -469,9 +387,6 @@ u32 thread_new(u32 sa, u32 stack, u32 fn, u32 arg, u32 flags, u32 pid) {
   }
   return (u32)o;
 }
-u32 thread_exit_code(u32 h, u32 p) { M32(p, 0) = isobj(h) ? OBJ(h)->code : 259; return 1; }
-u32 thread_priority(u32 h, u32 p) { (void)h; (void)p; return 1; }
-u32 thread_affinity(u32 h, u32 p) { (void)h; return p; }
 u32 thread_resume(u32 h) {
   if (!isobj(h)) return 0;
   u32 v = AX(&OBJ(h)->suspended, 0);
@@ -480,42 +395,12 @@ u32 thread_resume(u32 h) {
 }
 u32 thread_self(void) { return 0xfffffffe; }
 
-u32 guest_alloc(u32 n) { return (u32)malloc(n); }
-u32 heap_self(void) { return 0x10000; }
-u32 heap_alloc(u32 h, u32 fl, u32 n) { (void)h; return (u32)(fl & 8 ? calloc(1, n ? n : 1) : malloc(n ? n : 1)); }
-u32 heap_free(u32 h, u32 fl, u32 p) { (void)h; (void)fl; free((void *)p); return 1; }
-u32 heap_size(u32 h, u32 fl, u32 p) { (void)h; (void)fl; return malloc_usable_size((void *)p); }
-u32 heap_realloc(u32 h, u32 fl, u32 p, u32 n) {
-  u32 old = fl & 8 && p ? malloc_usable_size((void *)p) : 0;
-  (void)h;
-  if (fl & 16) return n <= malloc_usable_size((void *)p) ? p : 0;
-  u32 r = (u32)realloc((void *)p, n ? n : 1);
-  if (fl & 8 && r && n > old) memset(P(r + old), 0, n - old);
-  return r;
-}
-u32 local_alloc(u32 fl, u32 n) { return heap_alloc(0, fl & 0x40 ? 8 : 0, n); }
-u32 local_free(u32 p) { free((void *)p); return 0; }
-u32 co_alloc(u32 n) { return heap_alloc(0, 0, n); }
-void co_free(u32 p) { free((void *)p); }
-u32 page_alloc(u32 p, u32 n, u32 type, u32 prot) {
-  (void)prot;
-  if (p) return p;
-  (void)type;
-  n = (n + 0xffff) & ~0xffffu;
-  void *r = memalign(0x10000, n);
-  if (r) memset(r, 0, n);
-  return (u32)r;
-}
-u32 page_free(u32 p, u32 n, u32 type) {
-  (void)n;
-  if (type & 0x8000) free((void *)p);
-  return 1;
-}
-u32 page_protect(u32 p, u32 n, u32 prot, u32 old) { (void)p; (void)n; (void)prot; if (old) M32(old, 0) = 4; return 1; }
-u32 same(u32 p) { return p; }
+u32 guest_alloc(u32 n) { return (u32)malloc(n ? n : 1); }
+u32 guest_zalloc(u32 n) { return (u32)calloc(1, n ? n : 1); }
+u32 guest_realloc(u32 p, u32 n) { return (u32)realloc((void *)p, n ? n : 1); }
+void guest_free(u32 p) { free((void *)p); }
 
 static u32 sl_lock;
-void slist_init(u32 p) { M64(p, 0) = 0; }
 u32 slist_push(u32 h, u32 e) {
   raw_lock(&sl_lock);
   u32 o = M32(h, 0);
@@ -532,9 +417,8 @@ u32 slist_pop(u32 h) {
   return o;
 }
 
-u32 utf8_to_wide(u32 cp, u32 fl, u32 s, u32 n, u32 d, u32 dn) {
+u32 utf8_to_wide(u32 s, u32 n, u32 d, u32 dn) {
   u32 o = 0, i = 0;
-  (void)cp; (void)fl;
   if (n == 0xffffffff) n = strlen((char *)P(s)) + 1;
   while (i < n) {
     u32 c = M8(s + i, 0), k = 0;
@@ -547,10 +431,7 @@ u32 utf8_to_wide(u32 cp, u32 fl, u32 s, u32 n, u32 d, u32 dn) {
     while (k-- && i < n && (M8(s + i, 0) & 0xc0) == 0x80) c = c << 6 | (M8(s + i, 0) & 63), i++;
     u32 w = c > 0xffff ? 2 : 1;
     if (dn) {
-      if (o + w > dn) {
-        err_set(122);
-        return 0;
-      }
+      if (o + w > dn) return 0;
       if (w == 2) {
         c -= 0x10000;
         M16(d + 2 * o, 0) = 0xd800 | c >> 10;
@@ -562,10 +443,8 @@ u32 utf8_to_wide(u32 cp, u32 fl, u32 s, u32 n, u32 d, u32 dn) {
   }
   return o;
 }
-u32 wide_to_utf8(u32 cp, u32 fl, u32 s, u32 n, u32 d, u32 dn, u32 def, u32 used) {
+u32 wide_to_utf8(u32 s, u32 n, u32 d, u32 dn) {
   u32 o = 0, i = 0;
-  (void)cp; (void)fl; (void)def;
-  if (used) M32(used, 0) = 0;
   if (n == 0xffffffff) {
     n = 0;
     while (M16(s + 2 * n, 0)) n++;
@@ -582,45 +461,45 @@ u32 wide_to_utf8(u32 cp, u32 fl, u32 s, u32 n, u32 d, u32 dn, u32 def, u32 used)
     else if (c < 0x10000) b[0] = 0xe0 | c >> 12, b[1] = 0x80 | (c >> 6 & 63), b[2] = 0x80 | (c & 63), w = 3;
     else b[0] = 0xf0 | c >> 18, b[1] = 0x80 | (c >> 12 & 63), b[2] = 0x80 | (c >> 6 & 63), b[3] = 0x80 | (c & 63), w = 4;
     if (dn) {
-      if (o + w > dn) {
-        err_set(122);
-        return 0;
-      }
+      if (o + w > dn) return 0;
       memcpy(P(d + o), b, w);
     }
     o += w;
   }
   return o;
 }
-u32 no_debugger(void) { return 0; }
-void web_stack(void);
-void debug_text(u32 s) { web_log("debug: %s", (char *)P(s)); if (strstr((char *)P(s), "failed to write to disk")) web_stack(); }
-void debug_text_w(u32 s) {
-  char b[1024];
-  wide_to_utf8(65001, 0, s, 0xffffffff, (u32)b, sizeof b, 0, 0);
-  b[1023] = 0;
-  web_log("debug: %s", b);
-}
-u32 cpu_feature(u32 n) { return n == 6 || n == 10 || n == 13; }
-u32 random_bytes(u32 p, u32 n) {
+void random_bytes(u32 p, u32 n) {
   while (n) {
     u32 k = n > 256 ? 256 : n;
     getentropy(P(p), k);
     p += k;
     n -= k;
   }
-  return 1;
 }
-u32 random_bytes_alg(u32 a, u32 p, u32 n, u32 f) { (void)a; (void)f; random_bytes(p, n); return 0; }
-void cpu_info(u32 p) {
-  memset(P(p), 0, 36);
-  M32(p, 4) = 0x1000;
-  M32(p, 8) = 0x10000;
-  M32(p, 12) = 0x7ffeffff;
-  M32(p, 16) = 15;
-  M32(p, 20) = 4;
-  M32(p, 24) = 586;
-  M32(p, 28) = 0x10000;
-  M16(p, 32) = 6;
+
+HAND(25db350) { ENTER; RET(thread_id()); }
+HAND(26a8f8b) { ENTER; RET(tls_new()); }
+HAND(26a8fc6) { ENTER; tls_free(ARG(0)); RET(1); }
+HAND(26a9001) { ENTER; RET(tls_get(ARG(0))); }
+HAND(26a903c) { ENTER; tls_set(ARG(0), ARG(1)); RET(1); }
+HAND(26a907a) { ENTER; lock_init(ARG(0)); RET(1); }
+HAND(26c947b) { ENTER; RETN(1, tls_new()); }
+HAND(26c94ba) { ENTER; tls_free(ARG(0)); RETN(1, 1); }
+HAND(26c94f9) { ENTER; RETN(1, tls_get(ARG(0))); }
+HAND(26c9538) { ENTER; tls_set(ARG(0), ARG(1)); RETN(2, 1); }
+HAND(26c96d0) { ENTER; lock_init(ARG(0)); RETN(3, 1); }
+HAND(26c9610) { ENTER; M64(ARG(0), 0) = time_date(); RETN(1, 0); }
+HAND(26b40e5) { ENTER; RET(thread_new(ARG(2), ARG(3), ARG(1), ARG(4) & 4, ARG(5))); }
+HAND(26b403e) { ENTER; thread_exit(ARG(0)); RET(0); }
+HAND(26b4168) { ENTER; thread_exit(ARG(0)); RET(0); }
+HAND(26c0ccb) { ENTER; RET(ARG(0) ? malloc_usable_size((void *)ARG(0)) : 0xffffffff); }
+HAND(26c8ef6) { ENTER; RET(guest_zalloc(ARG(0) * ARG(1))); }
+HAND(26ca873) {
+  ENTER;
+  u32 p = ARG(0), n = ARG(1);
+  if (p && !n) {
+    guest_free(p);
+    RET(0);
+  }
+  RET(guest_realloc(p, n));
 }
-u32 cpu_current(void) { return 0; }

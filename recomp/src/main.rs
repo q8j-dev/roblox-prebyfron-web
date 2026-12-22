@@ -459,10 +459,13 @@ fn markers(dir: &str, m: &str) -> HashSet<String> {
     o
 }
 
+fn edit_lines(src: &str) -> Vec<String> {
+    ["edits.txt", "sites.txt"].iter().flat_map(|f| std::fs::read_to_string(format!("{}/{}", src, f)).unwrap().lines().map(String::from).collect::<Vec<_>>()).collect()
+}
+
 pub fn jumps() -> HashMap<u32, u32> {
     let mut o = HashMap::new();
-    let p = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/edits.txt");
-    for l in std::fs::read_to_string(p).unwrap().lines() {
+    for l in edit_lines(concat!(env!("CARGO_MANIFEST_DIR"), "/../src")) {
         if let Some((r, c)) = l.split_once(' ') {
             if let Some(q) = c.trim().trim_end_matches(';').rsplit_once("goto L").filter(|q| !q.0.trim_end().ends_with(')') && !q.1.contains(|x: char| !x.is_ascii_hexdigit())) {
                 let a = r.split('-').next().unwrap();
@@ -483,23 +486,15 @@ fn put(path: String, t: &str) -> bool {
 
 fn generate(im: &Image, d: &Disco, cx: &ana::Ctx, inf: &HashMap<u32, ana::Info>, out: &str, src: &str) {
     let ov = overrides(src);
-    let mut subst: HashMap<String, (String, u32, u8)> = HashMap::new();
-    for l in std::fs::read_to_string(format!("{}/subst.txt", src)).unwrap().lines() {
-        let w: Vec<&str> = l.split_whitespace().collect();
-        if w.len() >= 3 {
-            subst.insert(w[0].into(), (w[1].into(), w[2].parse().unwrap(), w.get(3).map(|x| x.as_bytes()[0]).unwrap_or(b'r')));
-        }
-    }
-    let have = markers(src, "IMP(");
     let mut edits: BTreeMap<u32, (u32, String)> = BTreeMap::new();
-    for l in std::fs::read_to_string(format!("{}/edits.txt", src)).unwrap().lines() {
+    for l in edit_lines(src) {
         if let Some((r, c)) = l.split_once(' ') {
             let (a, z) = r.split_once('-').unwrap_or((r, r));
             let h = |x: &str| u32::from_str_radix(x, 16).unwrap();
             edits.insert(h(a), (h(z), c.into()));
         }
     }
-    let e = emit::Emitter { cx, infos: inf, subst: &subst, edits: &edits };
+    let e = emit::Emitter { cx, infos: inf, edits: &edits };
     let list: Vec<&Func> = d.funcs.values().filter(|f| !ov.contains(&f.start)).collect();
     let res: Vec<(u32, u32, emit::Out)> = list.par_iter().map(|f| (f.start, f.ninsn, emit::emit(&e, f))).collect();
     let mut unk: HashMap<iced_x86::Mnemonic, (u32, u32)> = HashMap::new();
@@ -587,14 +582,7 @@ fn generate(im: &Image, d: &Disco, cx: &ana::Ctx, inf: &HashMap<u32, ana::Info>,
     let mut t = String::from("#include \"rt.h\"\n");
     t += "#include \"web.h\"\n_Noreturn void rt_import(const char*);\n";
     for n in &imps {
-        if let Some((f, c, k)) = subst.get(n) {
-            let a: Vec<String> = (0..*c).map(|q| format!("M32(esp,{})", 4 + 4 * q)).collect();
-            t += &format!("u32 imp_{}(u32 c,u32 d){{u32 esp=g_esp;{}{}({});g_esp=esp+{};return {};}}\n", n, if *k == b'v' { "" } else { "u32 r=" }, f, a.join(","), 4 + 4 * c, if *k == b'v' { "0" } else { "r" });
-        } else if have.contains(n) {
-            t += &format!("u32 imp_{}(u32,u32);\n", n);
-        } else {
-            t += &format!("u32 imp_{0}(u32 c,u32 d){{rt_import(\"{0}\");}}\n", n);
-        }
+        t += &format!("u32 imp_{0}(u32 c,u32 d){{rt_import(\"{0}\");}}\n", n);
     }
     t += "const ImpEnt imp_table[]={\n";
     for (a, n) in &im.imports {

@@ -14,7 +14,7 @@ HAND(268b74b) { ENTER; RET(0); }
 HAND(269d078) {
   ENTER;
   lock_init(0x3EE0188);
-  M32(0x3EE0184, 0) = event_new(0, 1, 0, 0);
+  M32(0x3EE0184, 0) = event_new(1, 0);
   RET(0);
 }
 HAND(269e590) { ENTER; RET(1); }
@@ -39,8 +39,8 @@ HAND(26b1b08) {
   M32(0x3EE05C0, 0) = (u32)w;
   RET(1);
 }
-HAND(26d162b) { ENTER; RET(heap_alloc(0, 8, 4)); }
-HAND(26d16cb) { ENTER; RET(heap_alloc(0, 8, 4)); }
+HAND(26d162b) { ENTER; RET(guest_zalloc(4)); }
+HAND(26d16cb) { ENTER; RET(guest_zalloc(4)); }
 HAND(26d0eb4) { ENTER; RET(0); }
 HAND(26cbf2b) {
   ENTER;
@@ -92,10 +92,7 @@ static u32 mapw(u32 fl, u32 s, i32 n, u32 d, i32 dn) {
     n++;
   }
   if (!dn) return (u32)n;
-  if (dn < n) {
-    err_set(122);
-    return 0;
-  }
+  if (dn < n) return 0;
   for (i32 i = 0; i < n; i++) {
     u32 c = M16(s, 2 * i);
     M16(d, 2 * i) = (u16)(fl & 0x100 ? towlower(c) : fl & 0x200 ? towupper(c) : c);

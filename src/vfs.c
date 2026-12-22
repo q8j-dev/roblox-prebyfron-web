@@ -47,7 +47,7 @@ static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 
 static u64 now(void) {
   u64 t;
-  time_file((u32)&t);
+  t = time_date();
   return t;
 }
 static u32 hash(const char *s) {
@@ -300,6 +300,18 @@ int vfs_mkdir(const char *path) {
   UNLOCK;
   return r;
 }
+int vfs_mkdirs(const char *p) {
+  char b[VPATH];
+  snprintf(b, sizeof b, "%s", p);
+  for (char *s = b + 3; *s; s++)
+    if (*s == '\\' || *s == '/') {
+      char c = *s;
+      *s = 0;
+      vfs_mkdir(b);
+      *s = c;
+    }
+  return vfs_mkdir(b);
+}
 int vfs_remove(const char *path) {
   char p[VPATH];
   norm(path, p);
@@ -346,11 +358,49 @@ int vfs_list(const char *dir, int *it, char *name, VStat *s) {
   return 0;
 }
 char *path_w(u32 w, char *o) {
-  wide_to_utf8(65001, 0, w, 0xffffffff, (u32)o, VPATH, 0, 0);
+  wide_to_utf8(w, 0xffffffff, (u32)o, VPATH);
   return o;
 }
 char *path_a(u32 a, char *o) {
   snprintf(o, VPATH, "%s", (char *)a);
   return o;
 }
-u32 put_w(u32 d, u32 n, const char *s) { return utf8_to_wide(65001, 0, (u32)s, 0xffffffff, d, n); }
+u32 put_w(u32 d, u32 n, const char *s) { return utf8_to_wide((u32)s, 0xffffffff, d, n); }
+char *path_full(const char *s, char *o) {
+  char t[VPATH * 2];
+  if (isalpha((u8)s[0]) && s[1] == ':') s += 2;
+  if (*s == '\\' || *s == '/') snprintf(t, sizeof t, "%s", s);
+  else snprintf(t, sizeof t, "%s\\%s", CLIENT_DIR + 2, s);
+  u32 n = 2;
+  o[0] = 'C';
+  o[1] = ':';
+  int tail = 0;
+  for (char *q = t; *q;) {
+    while (*q == '\\' || *q == '/') q++;
+    char *e = q;
+    while (*e && *e != '\\' && *e != '/') e++;
+    u32 l = (u32)(e - q);
+    tail = *e != 0;
+    if (l == 1 && *q == '.') {
+    } else if (l == 2 && q[0] == '.' && q[1] == '.') {
+      while (n > 2 && o[n - 1] != '\\') n--;
+      if (n > 2) n--;
+    } else if (l && n + l + 2 < VPATH) {
+      o[n++] = '\\';
+      memcpy(o + n, q, l);
+      n += l;
+    }
+    q = e;
+  }
+  if (n == 2 || tail) o[n++] = '\\';
+  o[n] = 0;
+  return o;
+}
+void path_client(u32 o) { put_w(o, 260, CLIENT_EXE); }
+void path_user(u32 o, u32 sub) {
+  char p[VPATH], s[VPATH];
+  snprintf(p, sizeof p, "%s\\%s", USER_DIR, sub ? path_w(sub, s) : "");
+  if (sub) vfs_mkdirs(p);
+  else p[strlen(USER_DIR)] = 0;
+  put_w(o, 260, p);
+}

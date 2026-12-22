@@ -29,6 +29,12 @@ const open = (key, ad, body) => {
   c.setAuthTag(body.subarray(-16));
   return Buffer.concat([c.update(body.subarray(0, -28)), c.final()]);
 };
+const start = Buffer.from('UniqueNu').readBigUInt64LE(0);
+const nonceOf = (n) => {
+  const b = Buffer.from('........mbeR');
+  b.writeBigUInt64LE(n, 0);
+  return b;
+};
 const address = (ip, port) => {
   const b = Buffer.alloc(7);
   b[0] = 4;
@@ -49,7 +55,34 @@ class Connection {
       return this.sendRaw(Buffer.concat([Buffer.from([0x7e]), magic, guid, mtu]));
     }
     if (m[0] === 0x78 && m.subarray(1, 17).equals(magic)) return this.request(m);
-    console.log(`udp ${m.length} ${m.toString('hex').slice(0, 200)}`);
+    if (!this.keys || m.length < 18) return;
+    const p = this.decrypt(m);
+    if (p) this.datagram(p);
+  }
+  decrypt(m) {
+    const low = BigInt(m.readUInt16LE(m.length - 18));
+    let n = (this.received & ~0xffffn) | low;
+    if (n - this.received > 0x8000n) n -= 0x10000n;
+    else if (this.received - n > 0x8000n) n += 0x10000n;
+    const c = crypto.createDecipheriv('chacha20-poly1305', this.keys.in, nonceOf(n), { authTagLength: 16 });
+    c.setAuthTag(m.subarray(-16));
+    try {
+      const p = Buffer.concat([c.update(m.subarray(0, -18)), c.final()]);
+      if (n > this.received) this.received = n;
+      return p;
+    } catch {
+      console.log(`undecodable datagram of ${m.length} bytes`);
+    }
+  }
+  send(p) {
+    const n = this.sent++;
+    const c = crypto.createCipheriv('chacha20-poly1305', this.keys.out, nonceOf(n), { authTagLength: 16 });
+    const low = Buffer.alloc(2);
+    low.writeUInt16LE(Number(n & 0xffffn), 0);
+    this.sendRaw(Buffer.concat([c.update(p), c.final(), low, c.getAuthTag()]));
+  }
+  datagram(p) {
+    console.log(`in ${p.length} ${p.toString('hex')}`);
   }
   request(m) {
     const head = m[18];
@@ -64,6 +97,8 @@ class Connection {
     const ownPub = raw(own.publicKey);
     this.keys = session(own.privateKey, ownPub, client);
     this.mode = mode;
+    this.received = start;
+    this.sent = start;
     this.mtu = mtu;
     const tail = Buffer.alloc(3);
     tail.writeUInt16BE(mtu, 0);

@@ -43,6 +43,7 @@ export const server = http.createServer((req, res) => {
   if (p === '/args') return file(res, path.join(root, 'args'));
   if (p === '/client/image') return file(res, path.join(root, 'build/client.bin'));
   if (p === '/client/index') return file(res, path.join(root, 'build/index.txt'));
+  if (p.startsWith('/client/') && fs.existsSync(inside(path.join(root, 'build/extra'), p.slice(7)))) return file(res, inside(path.join(root, 'build/extra'), p.slice(7)));
   if (p.startsWith('/client/')) return file(res, inside(path.join(root, '../files'), p.slice(7)));
   if (p.startsWith('/out/')) return file(res, inside(path.join(root, 'build/out'), p.slice(4)));
   file(res, inside(path.join(root, 'web'), p === '/' ? '/index.html' : p));

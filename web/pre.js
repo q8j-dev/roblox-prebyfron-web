@@ -5,11 +5,12 @@ Module.clientFetch = (() => {
     return (p) => {
       if (p === 'image') return fs.readFileSync(process.env.CLIENT_IMAGE);
       if (p === 'index') return fs.readFileSync(process.env.CLIENT_INDEX);
-      try {
-        return fs.readFileSync(root + '/' + p);
-      } catch (e) {
-        return null;
+      for (const d of [process.env.CLIENT_EXTRA, root]) {
+        try {
+          return fs.readFileSync(d + '/' + p);
+        } catch (e) {}
       }
+      return null;
     };
   }
   return (p) => {

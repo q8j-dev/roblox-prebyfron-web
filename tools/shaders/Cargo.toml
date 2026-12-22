@@ -1,0 +1,13 @@
+[package]
+name = "shaders"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+naga = { version = "=25.0.1", features = ["spv-in", "wgsl-out"] }
+
+[patch.crates-io]
+petgraph = { path = "stub/petgraph" }
+spirv = { path = "stub/spirv" }
+crunchy = { path = "stub/crunchy" }
+winapi-util = { path = "stub/winapi-util" }

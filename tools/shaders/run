@@ -1,0 +1,9 @@
+#!/bin/sh
+cd "$(dirname "$0")/../.."
+[ -d tools/shaders/vendor ] || python3 tools/shaders/vendor.py
+[ -f tools/shaders/stub/spirv/src/lib.rs ] || { mkdir -p tools/shaders/stub/spirv/src; python3 tools/shaders/stub/spirv.py; }
+(cd tools/shaders && cargo build --release --offline -q) || exit 1
+mkdir -p build/extra/shaders build/shaders
+tools/shaders/target/release/shaders ../files/shaders/shaders_vulkan_desktop.pack build/shaders/shaders_webgpu.pack tools/shaders/fixes || exit 1
+cp build/shaders/shaders_webgpu.pack build/extra/shaders/
+python3 tools/pack.py

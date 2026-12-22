@@ -1,0 +1,3 @@
+#!/bin/sh
+export EM_CONFIG=/Users/q8j/Downloads/roblox_prebyfron/port/tools/emconfig.py
+exec /Users/q8j/Downloads/roblox_prebyfron/port/tools/emsdk/install/emscripten/"$(basename "$0")" "$@"

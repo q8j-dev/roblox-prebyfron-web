@@ -1,4 +1,9 @@
-tools/
+tools/emsdk
+tools/emcache
+tools/emconfig.py
+tools/shaders/vendor/
+tools/shaders/stub/spirv/src/
+__pycache__/
 ref/*.exe
 build/
 target/

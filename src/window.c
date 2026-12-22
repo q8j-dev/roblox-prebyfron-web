@@ -190,3 +190,4 @@ u32 web_view_w(void) { return web_view.w; }
 u32 web_view_h(void) { return web_view.h; }
 HAND(71ae60) { ENTER; web_view.text = M8(ecx, 0x10); RET(0); }
 HAND(18ac7c0) { ENTER; RET(0); }
+HAND(bf4280) { return 0; }

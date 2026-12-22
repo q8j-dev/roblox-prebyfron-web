@@ -207,7 +207,9 @@ pub fn run(im: &Image, start: u32, max: usize) {
     let rets: HashMap<u32, u32> = hexmap("RET").into_iter().collect();
     let stops: HashSet<u32> = hexmap("STOP").into_iter().map(|x| x.0).collect();
     let mut called: HashMap<u32, u32> = HashMap::new();
-    m.wr0(sp, 4, 0xdead0000);
+    let into: HashSet<u32> = hexmap("INTO").into_iter().map(|x| x.0).collect();
+    let back = hexmap("BACK").first().map(|x| x.0).unwrap_or(0xdead0000);
+    m.wr0(sp, 4, back);
     m.wr0(0x7ffd0000, 4, 0x7ffd9000);
     let mut fm = NasmFormatter::new();
     let mut n = 0;
@@ -216,7 +218,7 @@ pub fn run(im: &Image, start: u32, max: usize) {
     while n < max {
         n += 1;
         let ip = m.ip;
-        if ip == 0xdead0000 {
+        if ip == back {
             println!("returned eax={:x} esp+{:x}", m.r[0], m.r[4].wrapping_sub(sp));
             break;
         }
@@ -235,9 +237,9 @@ pub fn run(im: &Image, start: u32, max: usize) {
         let w = if i.op_count() > 0 { M::w(&i, 0) } else { 4 };
         let mask = if w >= 4 { u32::MAX } else { (1u32 << (8 * w)) - 1 };
         let bits = 8 * w;
-        let mut native = |m: &mut M, t: u32, back: Option<u32>| -> u32 {
+        let mut native = |m: &mut M, t: u32, bk: Option<u32>| -> u32 {
             let e = m.r[4];
-            let b = match back { Some(b) => { m.r[4] -= 4; let p = m.r[4]; m.wr0(p, 4, b); b } None => { let mut v = 0; for k in 0..4 { v |= (m.raw(e + k).unwrap_or(0) as u32) << (8 * k) } v } };
+            let b = match bk { Some(b) => { m.r[4] -= 4; let p = m.r[4]; m.wr0(p, 4, b); b } None => { let mut v = 0; for k in 0..4 { v |= (m.raw(e + k).unwrap_or(0) as u32) << (8 * k) } v } };
             let q = m.r[4] + 4;
             let mut args = vec![];
             for k in 0..6u32 {
@@ -399,7 +401,7 @@ pub fn run(im: &Image, start: u32, max: usize) {
             }
             Call => {
                 let t = if i.op0_kind() == OpKind::NearBranch32 { i.near_branch32() } else { m.get(&i, 0) };
-                if t >= vmp.0 && t < vmp.1 { m.push(next); next = t; } else { next = native(&mut m, t, Some(next)); }
+                if t >= vmp.0 && t < vmp.1 || into.contains(&t) { m.push(next); next = t; } else { next = native(&mut m, t, Some(next)); }
             }
             Ret => {
                 let t = m.pop();

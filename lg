@@ -1,0 +1,4 @@
+#!/bin/sh
+cd "$(dirname "$0")"
+F=build/run.log; [ "$1" = c ] && { F=build/chrome.log; shift; }
+grep -avE "^stack|waits on|^$|^debug: *$|LocalStorage|applyAsyncTask|^thread |DataModelPatch" $F | sed -E 's/^debug: [0-9T:.-]+Z,//' | cut -c1-${W:-260} | tail -${1:-60}

@@ -250,6 +250,12 @@ impl Disco {
                         }
                     }
                 }
+                if self.in_vmp(ip) && has_imm32(&insn) {
+                    let v = im.u32(next - 4);
+                    if v % 16 == 0 && v >= self.text.0 && v < self.text.1 && plausible(im, v, 0, v, (0, 0)) {
+                        out.refs.push(v);
+                    }
+                }
                 let mut go = |t: u32, out: &mut Func, work: &mut Vec<u32>, leaders: &mut BTreeSet<u32>| {
                     if t != f && !entries.contains(&t) && self.starts.contains(&t) {
                         out.tails.push(t);

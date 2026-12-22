@@ -2,9 +2,17 @@ import fs from 'node:fs';
 import { load } from './model.mjs';
 import { Instance } from './world.mjs';
 import { writable } from './values.mjs';
+import { available, compile } from './scripts.mjs';
 
 const content = new URL('../../files/content/avatar/', import.meta.url);
 const file = fs.readFileSync(new URL('character.rbxm', content));
+const animate = fs.readFileSync(new URL('scripts/humanoidAnimate.rbxm', content));
+const scripts = new Map();
+const source = (text) => {
+  const key = text.toString();
+  if (!scripts.has(key)) scripts.set(key, compile(text, 'Animate'));
+  return scripts.get(key);
+};
 const colors = { 194: [163, 162, 165] };
 const turn = { right: [0, 0, 1, 0, 1, 0, -1, 0, 0], left: [0, 0, -1, 0, 1, 0, 1, 0, 0], up: [-1, 0, 0, 0, 0, 1, 0, 1, 0] };
 const joints = [
@@ -40,5 +48,6 @@ export function character(player, parent, spawn, owner) {
   });
   const part = Object.fromEntries(made.children.map((c) => [c.properties.Name, c]));
   for (const [Name, a, b, C0, C1] of joints) new Instance('Motor6D', { Name, Part0: part[a], Part1: part[b], C0, C1, MaxVelocity: 0.1 }, part[a]);
+  if (available) place(load(animate)[0], made, (node, p) => { if (p.Source) p.Source = source(p.Source); });
   return made;
 }

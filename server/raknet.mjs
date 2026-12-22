@@ -263,7 +263,8 @@ class Connection {
   }
   spawn() {
     this.character = character(this.player, world.services.Workspace, [0, 5, 0], world.guest);
-    this.write(world.data(...[...this.character.all()].map((i) => world.created(i, this.strings)), world.changed(this.player, 'Character', this.character)));
+    const [model, ...parts] = [...this.character.all()].map((i) => world.created(i, this.strings));
+    this.write(world.data(model, world.changed(this.player, 'Character', this.character), ...parts));
   }
   welcome() {
     this.write(world.flags());

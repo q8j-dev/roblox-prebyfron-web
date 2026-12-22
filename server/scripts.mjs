@@ -1,11 +1,14 @@
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { compile } from './luau.mjs';
+export { compile };
 import { Instance, services } from './world.mjs';
 
 const root = '/Applications/RobloxStudio.app/Contents/Resources/ExtraContent/scripts/PlayerScripts/';
 const read = (f) => compile(fs.readFileSync(f, 'utf8')
   .replaceAll('GetPropertyChangedSignal("PreferredInput")', 'GetPropertyChangedSignal("KeyboardEnabled")')
   .replaceAll('UserInputService.PreferredInput', '"KeyboardAndMouse"')
+  .replaceAll('action_falling.ogg', 'action_falling.mp3')
   .replace(/Enum\.PreferredInput\.(\w+)/g, '"$1"'), f);
 
 function folder(path, parent) {
@@ -16,14 +19,16 @@ function folder(path, parent) {
     else if (!files.includes(`${f}.lua`)) folder(`${path}/${f}`, new Instance('Folder', { Name: f }, parent));
   }
 }
-function module(file, inside, Name, parent) {
-  folder(inside, new Instance('ModuleScript', { Name, Source: read(file) }, parent));
+function module(file, inside, Name, parent, type = 'ModuleScript') {
+  folder(inside, new Instance(type, { Name, Source: read(file) }, parent));
 }
 
-export const available = fs.existsSync(root);
+export const available = fs.existsSync(root) && !spawnSync('luau-compile', ['--help']).error;
+if (!available) console.log('player scripts are off: Roblox Studio or luau-compile is missing');
 if (available) {
   const place = new Instance('StarterPlayerScripts', {}, services.StarterPlayer);
   new Instance('LocalScript', { Name: 'PlayerScriptsLoader', Source: read(`${root}StarterPlayerScripts/PlayerScriptsLoader.lua`) }, place);
+  module(`${root}StarterPlayerScriptsCommon/RbxCharacterSounds.lua`, `${root}StarterPlayerScriptsCommon/RbxCharacterSounds`, 'RbxCharacterSounds', place, 'LocalScript');
   module(`${root}StarterPlayerScripts/PlayerModule.module.lua`, `${root}StarterPlayerScripts/PlayerModule.module`, 'PlayerModule', place);
 }
 new Instance('StarterCharacterScripts', {}, services.StarterPlayer);

@@ -3,8 +3,8 @@
 #include <emscripten/threading.h>
 #include <emscripten/threading_primitives.h>
 #include <pthread.h>
-#include <stdlib.h>
 #include <malloc.h>
+#include <stdlib.h>
 #include <sched.h>
 #include <sys/random.h>
 #include <time.h>
@@ -503,3 +503,9 @@ HAND(26ca873) {
   }
   RET(guest_realloc(p, n));
 }
+HAND(26cd120) {
+  ENTER;
+  u32 p = ARG(0);
+  RET(p && ARG(1) <= malloc_usable_size((void *)p) ? p : 0);
+}
+HAND(718cc0) { ENTER; RETN(1, malloc_usable_size((void *)ARG(0))); }

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { animation } from './animations.mjs';
 
 const key = fs.readFileSync(new URL('./keys/join.pem', import.meta.url));
 const signed = (o) => {
@@ -78,6 +79,13 @@ const routes = [
   [/^(ephemeralcounters|ecsv2|metrics)\./, /^\//, () => json({})],
   [/^www\./, /^\/client-status\//, () => json({})],
 ];
+const asset = (q) => {
+  const id = q.query.get('id');
+  const body = animation(id);
+  if (!body) console.log(`no asset ${id}`);
+  return body ? { status: 200, type: 'application/octet-stream', body } : json({ errors: [{ code: 404, message: 'NotFound' }] }, 404);
+};
+routes.push([/^assetdelivery\./, /^\/v1\/asset/, asset], [/^www\./, /^\/asset/i, asset]);
 export function answer(q) {
   for (const [h, p, f] of routes) {
     if (!h.test(q.host)) continue;

@@ -240,3 +240,18 @@ HAND(26d0d05) {
   if (ARG(2) >= l) memcpy(P(ARG(1)), CLIENT_EXE, l);
   RET(l - 1);
 }
+u32 f_26ba9bd(u32, u32);
+u32 f_26ba57e(u32, u32);
+HAND(b46e50) {
+  ENTER;
+  char p[VPATH];
+  u32 h = vfs_open(path_w(M32(ecx, 0x14) < 8 ? ecx : M32(ecx, 0), p), VR);
+  if (!h) RET(0);
+  u32 fd = rt_callf(f_26ba9bd, 0, 0, 2, h, 0);
+  if (fd == ~0u) {
+    vfs_close(h);
+    RET(0);
+  }
+  RET(rt_callf(f_26ba57e, 0, 0, 2, fd, 0x37a7a74));
+}
+HAND(b98ee0) { ENTER; RET(0); }

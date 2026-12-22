@@ -178,3 +178,10 @@ ole32_OleUninitialize no 0
 kernel32_CreateWaitableTimerA timer_new 3
 kernel32_SetWaitableTimer timer_set 6
 kernel32_DuplicateHandle handle_dup 7
+ws2_32_8 swap32 1
+ws2_32_14 swap32 1
+ws2_32_9 swap16 1
+ws2_32_15 swap16 1
+ws2_32_57 host_name 2
+ws2_32_111 err_get 0
+ws2_32_112 err_set 1 v

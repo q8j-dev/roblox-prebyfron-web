@@ -16,6 +16,7 @@ void web_log(const char *fmt, ...) {
   emscripten_err(b);
 }
 
+void web_stack(void);
 void rt_backtrace(void) {
   u32 fs = g_fs;
   web_log("tid %x esp %x ecx? last fs0 %x", thread_id(), g_esp, fs ? M32(fs, 0) : 0);
@@ -32,13 +33,14 @@ void rt_backtrace(void) {
   web_log("guest stack: %s", k ? line : "");
 }
 
-EM_JS(void, web_stack, (void), {
+EM_JS(void, web_stack_id, (u32 id), {
   const k = Error.stackTraceLimit;
   Error.stackTraceLimit = 200;
   const s = new Error().stack.split('at ').slice(1).map((l) => l.split(' ')[0].split('.').pop()).filter((n) => n && !/^(web_stack|rt_|die)/.test(n));
   Error.stackTraceLimit = k;
-  err('stack: ' + s.join(' < '));
+  err('stack ' + id.toString(16) + ': ' + s.join(' < '));
 });
+void web_stack(void) { web_stack_id(thread_id()); }
 static _Noreturn void die(void) {
   rt_backtrace();
   web_stack();

@@ -437,3 +437,6 @@ u32 codepage_info(u32 cp, u32 o) {
   M8(o, 4) = '?';
   return 1;
 }
+u32 swap32(u32 v) { return __builtin_bswap32(v); }
+u32 swap16(u32 v) { return __builtin_bswap16(v); }
+u32 host_name(u32 p, u32 n) { strncpy((char *)p, "localhost", n); return 0; }

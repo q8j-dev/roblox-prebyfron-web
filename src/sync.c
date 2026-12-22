@@ -16,7 +16,16 @@
 #define AX(p, v) __atomic_exchange_n((u32 *)(p), v, __ATOMIC_SEQ_CST)
 #define AA(p, v) __atomic_fetch_add((u32 *)(p), v, __ATOMIC_SEQ_CST)
 static int CAS(void *p, u32 e, u32 n) { return __atomic_compare_exchange_n((u32 *)p, &e, n, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
-static int fwait(void *p, u32 v, double ms) { return emscripten_futex_wait(p, v, ms); }
+void web_stack(void);
+u32 watch_ms = 5000;
+static int fwait(void *p, u32 v, double ms) {
+  if (!watch_ms || ms <= watch_ms) return emscripten_futex_wait(p, v, ms);
+  int r = emscripten_futex_wait(p, v, watch_ms);
+  if (r != -ETIMEDOUT) return r;
+  web_log("thread %x waits on %x (%x %x %x %x)", thread_id(), (u32)p, M32((u32)p, -16), M32((u32)p, -12), M32((u32)p, -8), M32((u32)p, -4));
+  web_stack();
+  return emscripten_futex_wait(p, v, ms - watch_ms);
+}
 static void fwake(void *p, int n) { emscripten_futex_wake(p, n); }
 #define FOREVER __builtin_inf()
 

@@ -5,3 +5,6 @@
 721a38-721a53 M32(ebp,-4)=0x39;
 721a65-721ac1 web_loop(edi);goto L721c24;
 189082d-1890834 goto L189085c;
+b6060b-b6068d M32(edi,0x18)=M32(g_fs,8);M32(edi,0x1c)=M32(g_fs,4);goto Lb6068d;
+6ea2a6-6ea2b0 esi=0xffffffffu;
+721377-7213b6 goto L7213b6;

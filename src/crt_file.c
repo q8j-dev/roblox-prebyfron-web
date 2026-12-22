@@ -53,9 +53,7 @@ HAND(26d5889) {
   u32 h = vfs_open(p, m);
   if (!h) {
     u32 e = win_errno();
-    OSF(i) &= ~FOPENED;
     crt_errno(e);
-    M32(pfh, 0) = 0xffffffff;
     RET(e);
   }
   OSH(i) = h;

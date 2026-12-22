@@ -109,6 +109,7 @@ void rt_pause(void);
 #define PAUSE() rt_pause()
 #define FENCE() __atomic_thread_fence(__ATOMIC_SEQ_CST)
 
+#define ECALL(f, pop) { u32 f(u32, u32); SG(ebx); SG(esi); SG(edi); SG(ebp); esp -= 4; M32(esp, 0) = 0; g_esp = esp; eax = f(ecx, edx); esp += 4 + (pop); ecx = RG(ecx); edx = RG(edx); }
 #ifdef RETADDR
 #define CP(a) esp -= 4; M32(esp, 0) = a;
 #else

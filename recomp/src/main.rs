@@ -450,7 +450,7 @@ fn markers(dir: &str, m: &str) -> HashSet<String> {
     let mut o = HashSet::new();
     for e in std::fs::read_dir(dir).unwrap() {
         let p = e.unwrap().path();
-        if matches!(p.extension().and_then(|x| x.to_str()), Some("c") | Some("cpp")) {
+        if p.file_name().map_or(false, |x| x == "edits.txt") || matches!(p.extension().and_then(|x| x.to_str()), Some("c") | Some("cpp")) {
             for part in std::fs::read_to_string(p).unwrap().split(m).skip(1) {
                 o.insert(part.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect());
             }
@@ -464,10 +464,7 @@ pub fn jumps() -> HashMap<u32, u32> {
     let p = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/edits.txt");
     for l in std::fs::read_to_string(p).unwrap().lines() {
         if let Some((r, c)) = l.split_once(' ') {
-            if c.contains("if") {
-                continue;
-            }
-            if let Some(q) = c.trim_end_matches(';').rsplit_once("goto L") {
+            if let Some(q) = c.trim().trim_end_matches(';').rsplit_once("goto L").filter(|q| !q.0.trim_end().ends_with(')') && !q.1.contains(|x: char| !x.is_ascii_hexdigit())) {
                 let a = r.split('-').next().unwrap();
                 o.insert(u32::from_str_radix(a, 16).unwrap(), u32::from_str_radix(q.1, 16).unwrap());
             }

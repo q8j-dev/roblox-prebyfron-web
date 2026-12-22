@@ -31,6 +31,25 @@ fn high(r: Register) -> bool {
     matches!(r, Register::AH | Register::CH | Register::DH | Register::BH)
 }
 
+fn reentry(im: &Image, b: u32, vmp: (u32, u32)) -> bool {
+    let mut ip = b;
+    for _ in 0..8 {
+        if ip < BASE || (ip - BASE) as usize + 16 > im.mem.len() {
+            return false;
+        }
+        let i = Decoder::with_ip(32, im.slice(ip), ip as u64, 0).decode();
+        if i.mnemonic() == Mnemonic::Jmp && i.op0_kind() == OpKind::NearBranch32 {
+            ip = i.near_branch32();
+        } else if i.mnemonic() == Mnemonic::Push && i.op0_kind() == OpKind::Immediate32 {
+            let j = Decoder::with_ip(32, im.slice(i.next_ip32()), i.next_ip(), 0).decode();
+            return j.is_call_near() && j.near_branch32() >= vmp.0 && j.near_branch32() < vmp.1;
+        } else {
+            return false;
+        }
+    }
+    false
+}
+
 impl<'a> M<'a> {
     fn raw(&mut self, a: u32) -> Option<u8> {
         if let Some(b) = self.mem.get(&a) {
@@ -42,7 +61,7 @@ impl<'a> M<'a> {
         None
     }
     fn inner(&self, a: u32) -> bool {
-        (a >= self.vmp.0 && a < self.vmp.1) || (a >= self.lo && a < self.hi)
+        (a >= self.vmp.0 && a < self.vmp.1) || (a >= BASE + 0x1000 && a < 0x28b6000) || (a >= self.lo && a < self.hi)
     }
     fn rd(&mut self, a: u32, n: u32) -> u32 {
         let mut v = 0;
@@ -411,7 +430,7 @@ pub fn run(im: &Image, start: u32, max: usize) {
                     let mut b = 0;
                     let e = m.r[4];
                     for k in 0..4 { b |= (m.raw(e + k).unwrap_or(0) as u32) << (8 * k) }
-                    if b >= vmp.0 && b < vmp.1 { next = native(&mut m, t, Option::None); } else { println!("EXIT to {:x} regs {:x?} top {:x}", t, m.r, b); }
+                    if b >= vmp.0 && b < vmp.1 && reentry(im, b, vmp) { next = native(&mut m, t, Option::None); } else { println!("EXIT to {:x} regs {:x?} top {:x}", t, m.r, b); }
                 }
             }
             Rdtsc => { m.r[0] = 0x1000; m.r[2] = 0; }

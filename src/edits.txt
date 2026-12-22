@@ -49,7 +49,7 @@ be5233-be524e goto Lbe5274;
 bfce16-bfce1c gfx_shader_free(ecx);
 bfcf83-bfcf89 gfx_shader_free(ecx);
 bf5fe1-bf5fe7 gfx_fetched_free(esi);
-5c163ff-5c16406 goto L5c164e7;
+5c163ff-5c16406 {u32 a=ebx+0x324,n=~a,e=(n*0x39b5c156u|0x1337b48u)^a;M32(a,0)=e;M32(a,4)=(e*0x1337b48u|0x39b5c156u)^n;}esp-=4;M32(esp,0)=0x80;ECALL(f_1cc1510,4)ecx=eax;ECALL(f_89a580,0){u32 o=M32(ebx,0x468);M32(ebx,0x468)=eax;if(o){esp-=4;M32(esp,0)=o;ECALL(f_7ef0c0,4)}}ecx=M32(ebp,0xc);ECALL(f_7fb610,0)edx=eax;goto L5c16458;
 7d64bd-7d64c4 goto L7d650c;
 7c3957-7c3959 esp-=8;M32(esp,4)=esi;M32(esp,0)=edi;M32(ebp,-0x10)=edx;M32(ebp,-0xc)=ecx;ebx=ecx;goto L7c3b61;
 6e87d8-6e87e2 web_title(eax);

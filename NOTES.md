@@ -38,7 +38,7 @@ Next: get the join script to run, write the WebSocket path for RakNet, then writ
 - Write `edx` with `SGV`, never `g_edx =`, or the upper half of 64-bit returns is lost.
 - Part of the VMProtect code is only mutated: normal x86 with junk, spread over `.vmp0`, `.vmp1` and `.fixed`. The recompiler follows it. Function pointers in it have no relocation, so the recompiler also scans its immediates.
 - Real virtual code starts with `push imm; call`. A protected region ends in the native code at the byte pair `60 61` (`pusha; popa`).
-- The virtual debugger check reads `[fs:30]`, then the OS build at `+ac`, then searches a table at address 0 for the key `150df3`. To trace past it offline, run `MEM=10:4,28:150df3 ./rc vm ADDR STEPS`.
+- The virtual debugger check reads `[fs:30]`, then the OS build at `+ac`, then searches a table at address 0 for the key `150df3`. `./tr ADDR` traces past it offline and prints the calls, reads and writes of the virtual code. Trace every protected region to its end before replacing it. The check is often only its first part.
 
 ## Rendering
 
@@ -89,7 +89,7 @@ Anti-tamper and anti-cheat:
 
 - The anti-tamper TLS callback 72f450 is not called. The WinMain tamper tables are skipped.
 - The anti-cheat object is not installed. The code hash object is removed.
-- VMProtect debugger checks are removed in 7d87e0 (5c163ff) and 7d5fb0 (7d64bd).
+- VMProtect debugger checks are removed in 7d87e0 (5c163ff) and 7d5fb0 (7d64bd). The real work after the check in 7d87e0 is written again in `edits.txt`: it stores two encoded pointers at +324, creates the script time monitor at +468 and fills +408. In 7d5fb0 the part after the check asks the anti-cheat (bc6c40) and moves the Lua state pointers at +f4 and +18c by 8, so it is dropped.
 - Caller whitelists are removed in ab28d0, ab1f40, 7c3950 and the parent setter 188fbb0. 7c57f0 has one too and is still in place.
 - 18a5ac0 is rewritten by hand in `src/protected.c`. It looks a name up. With dl = 1 it first turns the name into 30 hidden characters: name[i % length] plus 1e for i = 0, plus de + i for odd i, plus 9e + i for even i.
 - Real VM entries not rewritten yet stop with `VM entry X from function Y`.

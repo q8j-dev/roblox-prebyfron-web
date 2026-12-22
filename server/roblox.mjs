@@ -63,7 +63,7 @@ export const script = () => ({
   AlternateName: '',
   VerifiedAMP: 0,
 });
-const join = () => ({ jobId: place.gameId, status: 2, joinScriptUrl: `https://assetgame.roblox.com/Game/Join.ashx?ticketVersion=2&ticket=1`, authenticationUrl: 'https://www.roblox.com/Login/Negotiate.ashx', authenticationTicket: '1', message: null, queuePosition: 0 });
+const join = () => ({ jobId: place.gameId, status: 2, joinScriptUrl: `https://assetgame.roblox.com/Game/Join.ashx?ticketVersion=2&ticket=1`, authenticationUrl: 'https://www.roblox.com/Login/Negotiate.ashx', authenticationTicket: '1', message: null, queuePosition: 0, joinScript: script() });
 const routes = [
   [/^gamejoin\./, /^\/v1\/join-/, () => json(join())],
   [/^www\./, /^\/Game\/PlaceLauncher\.ashx/i, () => json(join())],

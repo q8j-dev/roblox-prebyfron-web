@@ -1,6 +1,6 @@
 import { byName, packet as schema } from './schema.mjs';
 import { Writer } from './bytes.mjs';
-import { reference, value } from './values.mjs';
+import { digest, reference, value } from './values.mjs';
 import { zstdCompressSync } from 'node:zlib';
 
 export const scope = 1;
@@ -36,10 +36,16 @@ export class Instance {
     this.list(w, () => true);
     reference(w, this.parent);
   }
-  create(w) {
+  create(w, sent) {
     this.head(w);
     this.list(w, (p) => linked.has(p.type));
     this.list(w, (p) => !linked.has(p.type));
+    for (const p of this.class.properties) {
+      const v = this.properties[p.name];
+      if (p.type !== 0x2f || !v || sent.has(digest(v).toString('hex'))) continue;
+      sent.add(digest(v).toString('hex'));
+      w.bytes(digest(v)).u8(0).varint(v.length).bytes(v);
+    }
     reference(w, this.parent);
   }
   remove() {
@@ -103,9 +109,9 @@ export function joinData(instances) {
   return new Writer().u8(0x0b).u32(instances.length).bytes(compressed(w.done())).done();
 }
 export const player = (id) => new Instance('Player', { UserId: id, DisplayName: 'Player' }, services.Players);
-export function created(instance) {
+export function created(instance, sent) {
   const w = new Writer().u8(2);
-  instance.create(w);
+  instance.create(w, sent);
   return w.done();
 }
 export function changed(instance, name, v) {

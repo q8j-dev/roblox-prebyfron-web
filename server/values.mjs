@@ -1,4 +1,11 @@
 import { byName } from './schema.mjs';
+import { blake2b } from './blake.mjs';
+
+const digests = new WeakMap();
+export function digest(data) {
+  if (!digests.has(data)) digests.set(data, blake2b(data, 16));
+  return digests.get(data);
+}
 
 const zigzag = (v) => { v = BigInt(v); return BigInt.asUintN(64, (v << 1n) ^ (v >> 63n)); };
 const vec3 = (w, v) => v.forEach((n) => w.f32(n));
@@ -50,6 +57,7 @@ const writers = {
   0x33: (w, v) => w.u8(0),
   0x22: (w, v) => w.varint(v),
   0x2c: (w, v) => w.varint(zigzag(v)),
+  0x2f: (w, v) => w.bytes(digest(v)),
   0x31: (w, v) => {
     const b = Buffer.from(v);
     if (b.length < 127) w.u8(b.length).bytes(b);

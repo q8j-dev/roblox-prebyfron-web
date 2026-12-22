@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import * as world from './world.mjs';
 import { character } from './character.mjs';
+import './scripts.mjs';
 import { items, ping, pong } from './items.mjs';
 
 const magic = Buffer.from('00ffff00fefefefefdfdfdfd12345678', 'hex');
@@ -79,6 +80,7 @@ class Connection {
     this.number = 0;
     this.reliable = 0;
     this.splitId = 0;
+    this.strings = new Set();
   }
   message(m) {
     if (m[0] === 0x7b && m.subarray(1, 17).equals(magic)) {
@@ -261,17 +263,19 @@ class Connection {
   }
   spawn() {
     this.character = character(this.player, world.services.Workspace, [0, 5, 0], world.guest);
-    this.write(world.data(...[...this.character.all()].map(world.created), world.changed(this.player, 'Character', this.character)));
+    this.write(world.data(...[...this.character.all()].map((i) => world.created(i, this.strings)), world.changed(this.player, 'Character', this.character)));
   }
   welcome() {
     this.write(world.flags());
     this.write(world.definitions());
     this.write(world.globals());
     const parts = Object.values(world.services).flatMap((s) => s.children).flatMap((i) => [...i.all()]);
-    this.write(world.data(world.joinData(parts)));
+    const scripts = (i) => i && ('Source' in i.properties || scripts(i.parent));
+    this.write(world.data(world.joinData(parts.filter((i) => !scripts(i)))));
+    for (const i of parts.filter(scripts)) this.write(world.data(world.created(i, this.strings)));
     this.write(world.data(world.tag(12)));
     this.player = world.player(1);
-    this.write(world.data(world.created(this.player)));
+    this.write(world.data(world.created(this.player, this.strings)));
     this.write(world.data(world.tag(13)));
     this.write(world.data(ping()));
   }
@@ -305,8 +309,8 @@ export function connect(peer) {
   const timer = setInterval(() => c?.keys && c.tick(), 500);
   peer.close = () => {
     clearInterval(timer);
-    peer.character?.remove();
-    peer.player?.remove();
+    c?.character?.remove();
+    c?.player?.remove();
   };
   peer.message = (d) => {
     const from = d.subarray(0, 6);

@@ -15,6 +15,7 @@ for (let i = 0; i < 10; i++) codes['F' + (i + 1)] = [112 + i, 59 + i];
 
 let api;
 let held = 0;
+let closed = false;
 const size = () => {
   const d = devicePixelRatio;
   api.resize(Math.max(1, Math.round(innerWidth * d)), Math.max(1, Math.round(innerHeight * d)), d, Math.round(screen.width * d), Math.round(screen.height * d));
@@ -37,6 +38,11 @@ const key = (e, down) => {
 const cursors = ['default', 'none'];
 function start() {
   addEventListener('resize', size);
+  addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement || !Module.HEAPU32[(api.state() >>> 2) + 7]) return;
+    api.key(...codes.F11, 0, 1);
+    api.key(...codes.F11, 0, 0);
+  });
   addEventListener('focus', () => api.focus(1));
   addEventListener('blur', () => api.focus(0));
   canvas.addEventListener('pointermove', (e) => mouse(e, 0));
@@ -62,7 +68,7 @@ function start() {
     if (h[s + 10] && note.textContent === 'Loading') note.textContent = '';
     canvas.style.cursor = cursors[h[s + 8] ? 1 : 0];
   };
-  const loop = () => { state(); requestAnimationFrame(loop); };
+  const loop = () => { if (closed) return; state(); requestAnimationFrame(loop); };
   size();
   api.focus(document.hasFocus() ? 1 : 0);
   loop();
@@ -72,7 +78,7 @@ var Module = {
   locateFile: (p) => '/out/' + p,
   print: (t) => console.log(t),
   printErr: (t) => console.log(t),
-  onExit: (c) => { fail('Roblox has closed.'); console.log('exit ' + c); },
+  onExit: (c) => { closed = true; for (const k in api) api[k] = () => 0; fail('Roblox has closed.'); console.log('exit ' + c); },
   preRun: [() => {
     api = { resize: Module._web_resize, mouse: Module._web_mouse, key: Module._web_key, event: Module._web_event, focus: Module._web_focus, state: Module._web_state };
   }],

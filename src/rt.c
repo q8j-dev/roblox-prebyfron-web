@@ -30,6 +30,7 @@ void web_stack(void) { web_stack_id(thread_id()); }
 static _Noreturn void die(void) {
   web_log("esp %x", g_esp);
   web_stack();
+  emscripten_thread_sleep(100);
   emscripten_force_exit(3);
   __builtin_trap();
 }

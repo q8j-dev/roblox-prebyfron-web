@@ -164,8 +164,8 @@ HAND(b46260) {
   RET(0);
 }
 HAND(71cab0) { ENTER; RETN(2, 0); }
-HAND(72ff00) { ENTER; web_view.full = 1; RET(1); }
-HAND(72fbe0) { ENTER; web_view.full = 0; RET(1); }
+HAND(72ff00) { ENTER; M8(ecx, 0x10) = 1; web_view.full = 1; RET(1); }
+HAND(72fbe0) { ENTER; M8(ecx, 0x10) = 0; web_view.full = 0; RET(1); }
 HAND(730320) { ENTER; RET(0); }
 HAND(71c540) { ENTER; RET(str_new(ecx, "")); }
 u32 web_view_w(void) { return web_view.w; }

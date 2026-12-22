@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Roblox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #191b1d; }
+canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+#note { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; color: #f2f4f5; font: 400 17px/1.5 system-ui, sans-serif; text-align: center; pointer-events: none; }
+#note:empty { display: none; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<p id="note" role="status">Loading</p>
+<script src="/page.js"></script>
+</body>
+</html>

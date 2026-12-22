@@ -19,7 +19,7 @@ for f in sorted(glob.glob('src/*.c') + glob.glob('src/*.cpp')):
     objs.append(o)
 open('build/objs.rsp', 'w').write('\n'.join(objs))
 out.append('build objs: phony ' + ' '.join(objs))
-link = '-pthread -fwasm-exceptions -msimd128 -O0 --profiling-funcs -sGLOBAL_BASE=97517568 -sINITIAL_MEMORY=1536MB -sSTACK_SIZE=1MB -sDEFAULT_PTHREAD_STACK_SIZE=1MB -sMALLOC=mimalloc -sEXIT_RUNTIME=1 -sERROR_ON_UNDEFINED_SYMBOLS=1 -sSTACK_OVERFLOW_CHECK=0 -sPROXY_TO_PTHREAD -sINCOMING_MODULE_JS_API=arguments,canvas,print,printErr,onExit,locateFile -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPU32'
+link = '-pthread -fwasm-exceptions -msimd128 -O0 --profiling-funcs -sGLOBAL_BASE=97517568 -sINITIAL_MEMORY=1536MB -sSTACK_SIZE=1MB -sDEFAULT_PTHREAD_STACK_SIZE=1MB -sMALLOC=mimalloc -sEXIT_RUNTIME=1 -sERROR_ON_UNDEFINED_SYMBOLS=1 -sSTACK_OVERFLOW_CHECK=0 -sPROXY_TO_PTHREAD -sINCOMING_MODULE_JS_API=arguments,canvas,print,printErr,onExit,locateFile,preRun,postRun -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPU32'
 out += ['rule link', f'  command = {R}/tools/em++ @build/objs.rsp {link} -sENVIRONMENT=node,web,worker --pre-js web/pre.js -o $out',
   'build build/out/client.js: link | ' + ' '.join(objs) + ' web/pre.js',
   'build all: phony build/out/client.js', 'default all']

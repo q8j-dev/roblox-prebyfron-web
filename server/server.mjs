@@ -40,6 +40,7 @@ export const server = http.createServer((req, res) => {
     });
     return;
   }
+  if (p === '/args') return file(res, path.join(root, 'args'));
   if (p === '/client/image') return file(res, path.join(root, 'build/client.bin'));
   if (p === '/client/index') return file(res, path.join(root, 'build/index.txt'));
   if (p.startsWith('/client/')) return file(res, inside(path.join(root, '../files'), p.slice(7)));

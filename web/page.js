@@ -90,6 +90,13 @@ var Module = {
     c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(d.buffer), w, h), 0, 0);
     cursor = `url(${c.toDataURL()}) ${x} ${y}, default`;
   },
+  clientSave: (name, d) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([d]));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  },
   preRun: [() => {
     api = { resize: Module._web_resize, mouse: Module._web_mouse, key: Module._web_key, event: Module._web_event, focus: Module._web_focus, state: Module._web_state };
   }],

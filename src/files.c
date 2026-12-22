@@ -92,7 +92,7 @@ HAND(b9a2d0) {
   char p[VPATH];
   VStat s;
   if (!done(ecx, edx, "boost::filesystem::file_size", vfs_stat(path_of(ecx, p), &s) && !s.dir)) s.size = ~0ull;
-  g_edx = (u32)(s.size >> 32);
+  SGV(edx, (u32)(s.size >> 32))
   RET((u32)s.size);
 }
 HAND(b9a4e0) {
@@ -101,7 +101,7 @@ HAND(b9a4e0) {
   VStat s;
   u64 t = ~0ull;
   if (done(ecx, edx, "boost::filesystem::last_write_time", vfs_stat(path_of(ecx, p), &s))) t = VTIME(s.time);
-  g_edx = (u32)(t >> 32);
+  SGV(edx, (u32)(t >> 32))
   RET((u32)t);
 }
 HAND(b9af30) {
@@ -167,11 +167,11 @@ HAND(18a7b50) {
   u32 c = ARG(0);
   if (!c || RW_FILE(c) == ~0u) {
     rw_error("the file isn't open", 0);
-    g_edx = ~0u;
+    SGV(edx, ~0u)
     RET(~0u);
   }
   i64 n = vfs_size(RW_FILE(c));
-  g_edx = (u32)(n >> 32);
+  SGV(edx, (u32)(n >> 32))
   RET((u32)n);
 }
 HAND(18a7bb0) {
@@ -179,7 +179,7 @@ HAND(18a7bb0) {
   u32 c = ARG(0);
   i64 r = -1;
   if (c && RW_FILE(c) != ~0u) r = vfs_seek(RW_FILE(c), (i64)((u64)ARG(2) << 32 | ARG(1)), (int)ARG(3));
-  g_edx = (u32)(r >> 32);
+  SGV(edx, (u32)(r >> 32))
   RET((u32)r);
 }
 HAND(18a7c90) {
@@ -234,9 +234,24 @@ HAND(530890) {
 HAND(6defe0) {
   ENTER;
   u64 t = (u64)emscripten_get_now();
-  g_edx = (u32)(t >> 32);
+  SGV(edx, (u32)(t >> 32))
   RET((u32)t);
 }
 HAND(b64700) { ENTER; RET(str_new(ecx, "10.0.0")); }
+HAND(b64830) { ENTER; RET(str_new(ecx, "Windows 10")); }
 HAND(bef860) { ENTER; RET(str_new(ecx, "")); }
 HAND(7544f0) { ENTER; RET(1); }
+void web_save(u32 path) {
+  char b[VPATH];
+  u32 h = vfs_open(path_a(path, b), VR);
+  if (!h) return;
+  i64 n = vfs_size(h);
+  u8 *d = malloc(n + 1);
+  vfs_read(h, d, n);
+  vfs_close(h);
+  char *name = strrchr((char *)P(path), '\\');
+  MAIN_THREAD_ASYNC_EM_ASM({
+    Module.clientSave(UTF8ToString($0), HEAPU8.slice($1, $1 + $2));
+    _free($1);
+  }, name ? name + 1 : (char *)P(path), d, (u32)n);
+}

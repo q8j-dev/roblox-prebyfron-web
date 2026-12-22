@@ -57,6 +57,7 @@ void lock_enter(u32 p);
 void lock_leave(u32 p);
 u32 lock_try(u32 p);
 void lock_init(u32 p);
+void web_save(u32 path);
 void lock_free(u32 p);
 void srw_lock(u32 p);
 void srw_unlock(u32 p);

@@ -19,6 +19,21 @@ const blue = [13, 105, 172];
 const green = [164, 189, 71];
 const color = (name) => (/Torso/.test(name) ? blue : /Leg|Foot/.test(name) ? green : yellow);
 
+const low = 0.65;
+const lower = (v) => v.map((n, i) => (i === 1 ? n - low : n));
+function stand(model) {
+  const find = (at, name) => at.children.find((c) => c.properties.Name === name);
+  const root = find(model, 'HumanoidRootPart').properties;
+  const hip = find(find(model, 'HumanoidRootPart'), 'RootRigAttachment');
+  const original = find(hip, 'OriginalPosition').properties;
+  const joint = find(find(model, 'LowerTorso'), 'Root').properties;
+  root.CFrame = root.CFrame.map((n, i) => (i === 1 ? n + low : n));
+  hip.properties.CFrame = lower(hip.properties.CFrame);
+  original.Value = lower(original.Value);
+  joint.C0 = lower(joint.C0);
+  find(model, 'Humanoid').properties.HipHeight += low;
+}
+
 export function place(node, parent, change = () => {}) {
   const properties = {};
   for (const [k, v] of Object.entries(node.properties)) {
@@ -33,6 +48,7 @@ export function place(node, parent, change = () => {}) {
 
 export function character(player, parent, spawn, owner) {
   const [model] = load(file);
+  stand(model);
   const root = model.children.find((c) => c.properties.Name === 'HumanoidRootPart').properties.CFrame;
   const joints = [];
   const made = place(model, parent, (node, p) => {

@@ -1,5 +1,7 @@
 #!/bin/sh
 cd "$(dirname "$0")"
-pkill -f server/server.mjs
-nohup node server/server.mjs > build/server.log 2>&1 &
+P=${PORT:-8574}
+[ $P = 8574 ] && L=build/server.log || L=build/server-$P.log
+pkill -f "server/server.mjs $P\$"
+nohup node server/server.mjs $P > $L 2>&1 &
 sleep 0.5

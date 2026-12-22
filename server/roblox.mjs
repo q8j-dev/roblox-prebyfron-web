@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { animation } from './animations.mjs';
 
 const key = fs.readFileSync(new URL('./keys/join.pem', import.meta.url));
 const signed = (o) => {
@@ -8,7 +7,17 @@ const signed = (o) => {
   return { status: 200, type: 'text/plain', body: `--rbxsig4%${crypto.sign('sha1', Buffer.from(t), key).toString('base64')}%${t}` };
 };
 const json = (o, status = 200) => ({ status, body: JSON.stringify(o) });
-const flags = { FFlagLuaAppUseUIBloxColorPalettes1: 'true' };
+const flags = { FFlagLuaAppUseUIBloxColorPalettes1: 'true', FFlagLuaAppSystemBar: 'true' };
+const desktop = {
+  SystemBarPlacement: 'Left', UseWidthBasedFormFactorRule: true, UseBottomBar: true, ShouldSystemBarUsuallyBePresent: true,
+  SearchBar: true, Notifications: true, FriendFinder: true, RecommendedGames: true, UseOmniRecommendation: true,
+  HomePageFriendSection: true, HomePageProfileLink: true, ShowDisplayName: true, SiteMessageBanner: true,
+  GameDetailsMorePage: true, GameDetailsSubtitle: true, GameDetailsPlayWithFriends: true, GameDetailsShowGlobalCounters: true,
+  GameInfoList: true, GameInfoListDeveloper: true, GamePlayerCounts: true, GamePlaysAndRatings: true,
+  GameInfoShowBadges: true, GameInfoShowCreated: true, GameInfoShowGamepasses: true, GameInfoShowGenre: true,
+  GameInfoShowMaxPlayers: true, GameInfoShowServers: true, GameInfoShowUpdated: true, SocialLinks: true, SocialGroupLinks: true,
+  EnableInGameHomeIcon: true,
+};
 const user = { id: 1, name: 'Player', displayName: 'Player' };
 const place = { placeId: 1, universeId: 1, gameId: '00000000-0000-0000-0000-000000000001' };
 const session = JSON.stringify({ SessionId: crypto.randomUUID(), GameId: place.gameId, PlaceId: place.placeId, ClientIpAddress: '127.0.0.1', PlatformTypeId: 5, SessionStarted: new Date().toISOString(), BrowserTrackerId: 1, PartyId: null, Age: 18, Latitude: 0, Longitude: 0, CountryId: 1, LanguageId: 1 });
@@ -69,6 +78,7 @@ const policy = { IsSubjectToChinaPolicies: false, ArePaidRandomItemsRestricted: 
 const game = { id: place.universeId, rootPlaceId: place.placeId, name: 'Baseplate', description: '', creator: { id: user.id, name: user.name, type: 'User' }, playing: 1, visits: 0, maxPlayers: 1 };
 const routes = [
   [/^gameinternationalization\./, /^\/v1\/player-policies-client/, () => json(policy)],
+  [/^apis\./, /^\/universal-app-configuration\/v1\/behaviors\/app-policy\//, () => json(desktop)],
   [/^apis\./, /^\/universal-app-configuration\//, () => json({})],
   [/^apis\./, /^\/universes\/v1\/places\/\d+\/universe/, () => json({ universeId: place.universeId })],
   [/^games\./, /^\/v1\/games/, () => json({ data: [game] })],
@@ -88,13 +98,13 @@ const routes = [
   [/^(ephemeralcounters|ecsv2|metrics)\./, /^\//, () => json({})],
   [/^www\./, /^\/client-status\//, () => json({})],
 ];
-const picture = (id) => {
+const stored = (id) => {
   const p = new URL(`./assets/${Number(id)}`, import.meta.url);
   return fs.existsSync(p) ? fs.readFileSync(p) : null;
 };
 const asset = (q) => {
   const id = q.query.get('id');
-  const body = animation(id) ?? picture(id);
+  const body = stored(id);
   if (!body) console.log(`no asset ${id}`);
   return body ? { status: 200, type: 'application/octet-stream', body } : json({ errors: [{ code: 404, message: 'NotFound' }] }, 404);
 };

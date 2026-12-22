@@ -1,6 +1,6 @@
 import { zstdDecompressSync } from 'node:zlib';
 
-function lz4(src, size) {
+export function lz4(src, size) {
   const out = Buffer.alloc(size);
   let i = 0;
   let o = 0;

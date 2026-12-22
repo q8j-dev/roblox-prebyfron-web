@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const [url = 'http://localhost:8574/', secs = '30', shot = '', script = ''] = process.argv.slice(2);
+const [url = 'http://localhost:8575/', secs = '30', shot = '', script = ''] = process.argv.slice(2);
 const base = os.homedir() + '/.cache/puppeteer/chrome/mac_arm-160.0.8195.19/chrome-mac-arm64';
 const app = fs.readdirSync(base).find((x) => x.endsWith('.app'));
 const bin = `${base}/${app}/Contents/MacOS/${app.slice(0, -4)}`;

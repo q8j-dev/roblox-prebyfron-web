@@ -20,7 +20,7 @@ class Bytes {
   }
 }
 
-function varint(v) {
+export function varint(v) {
   const o = [];
   do { o.push((v & 127) | (v > 127 ? 128 : 0)); v >>>= 7; } while (v);
   return Buffer.from(o);
@@ -166,7 +166,7 @@ function hash(d) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-function seal(code) {
+export function seal(code) {
   const d = Buffer.concat([Buffer.from('RSB1'), Buffer.alloc(4), code]);
   const key = u32(hash(d));
   return d.map((b, i) => b ^ ((key[i & 3] + i * 41) & 255));

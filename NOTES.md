@@ -9,9 +9,9 @@ A static x86 to C recompile of the unpacked Windows client, changed into a web c
 3. WebGPU. Done, seen in headless Chrome. `tools/frame.mjs` counted 61 engine frames in one second with 18 draws and 13,389 vertices per frame, and read back the presented texture with 628 colours.
 4. Join. Done, seen in Chrome and node: RakNet handshake, schema, services, local player, spawn request, pings.
 5. Baseplate. Done, seen in Chrome: the server loads `server/places/Baseplate.rbxlx`, saved by the current Roblox Studio, with its grid, sky, lighting and spawn pad.
-6. Character. Done, seen in headless Chrome with real key and mouse events. `./c` logged the position every half second: W and D moved the character at 16 studs a second, space jumped and landed, right drag turned the camera and the wheel zoomed it out. The camera kept its distance the whole time. Idle, walk, jump and fall animations play. The character respawns 5 seconds after death or after falling out of the world.
+6. Character. Done, seen in headless Chrome with real key and mouse events. `./c` logged the position every half second: W and D moved the character at 16 studs a second, space jumped and landed, right drag turned the camera and the wheel zoomed it out. The camera kept its distance the whole time. It is the client's R15 rig in noob colours, with the original meshes and animations. The character respawns 5 seconds after death or after falling out of the world.
 
-7. Menu, player list and chat. Done, seen in headless Chrome with real clicks and keys. The client's own scripts draw them. People, Settings, Report, Controls, respawn, full screen and Leave work. Leave returns to the client's own Home page, which stays empty. Chat messages go to the server and come back as text and a bubble.
+7. Menu, player list and chat. Done, seen in headless Chrome with real clicks and keys. The client's own scripts draw them. People, Settings, Report, Controls, respawn, full screen and Leave work. The Leave button shows its L key and L opens the leave prompt. Leave returns to the client's own Home page in its desktop layout. The page has no data and keeps showing its loading ring. Chat messages go to the server and come back as text and a bubble.
 8. Sound. Done, recorded in headless Chrome by `test/sound.mjs`. The recording matches `action_jump.mp3` (correlation 0.999) and `action_footsteps_plastic.mp3` at 1.85 times speed (0.995). Volume 3 gives 30% of the level of volume 10.
 9. Cursor. Done, seen in headless Chrome: the client's arrow and hand pictures become the canvas cursor. A right drag locks the mouse and the client draws the arrow where the drag began.
 
@@ -24,10 +24,11 @@ Not started, for the owner to choose from:
 ## Build and run
 
 - `./mk` regenerates the C and builds. `./ww` builds, runs in node and prints where it stopped. `./lg [c] N` prints the last lines of the node or Chrome log.
-- `./srv` restarts the server on 127.0.0.1:8574. `args` holds the launch arguments. The website launches the client with `--app -t TICKET -j URL`. With `--play` instead of `--app` this build ignores the ticket and opens the home page.
-- `node tools/chrome.mjs http://127.0.0.1:8574/ SECONDS shot.png > build/chrome.log` runs headless Chrome.
+- `node tools/patch.mjs && python3 tools/pack.py` builds the changed core scripts into `build/extra` and refreshes the file list. Run it after editing `tools/patch.mjs`.
+- `./srv` restarts the server on 127.0.0.1:8574. The test commands `./c`, `./cc`, `./j` and `./t` use their own server on port 8575, so they never touch a game that is open on 8574. `args` holds the launch arguments. The website launches the client with `--app -t TICKET -j URL`. With `--play` instead of `--app` this build ignores the ticket and opens the home page.
+- `node tools/chrome.mjs http://127.0.0.1:8575/ SECONDS shot.png > build/chrome.log` runs headless Chrome.
 - `./c` restarts the server, plays `test/walk.mjs` in headless Chrome and prints what the character did. The pictures are `build/walk0.png` to `walk4.png`. `./j` does a timed run in node and prints warnings and errors.
-- `WATCH=NAME ./srv` also sends `test/NAME.lua` as a player script: `watch` logs positions and input, `fall` drops the character off the edge, `reset` kills it. Use `warn` in these scripts. This build does not log `print`.
+- `WATCH=NAME ./c` also sends `test/NAME.lua` as a player script: `watch` logs positions and input, `fall` drops the character off the edge, `reset` kills it. Use `warn` in these scripts. This build does not log `print`.
 - `./cc TEST.mjs [N] [M]` restarts the server, runs a page test from `test/` in headless Chrome and prints errors: `chat`, `menu`, `more`, `sound`. `test/hands.mjs` holds the key and mouse helpers. `node tools/scripts.mjs list|show|find NAME` reads the client's packed scripts.
 - `PLACE=file.rbxlx ./srv` serves another place.
 - `./run test` runs 13 checks of the crypto and memory functions.
@@ -136,7 +137,7 @@ Objects:
 - `server/place.mjs` reads `.rbxlx`. Newer Studio names are translated: `TextureContent` to `Texture`, `SkyboxBackContent` to `SkyboxBk`, `SignalBehavior2` to `SignalBehavior`. Shared strings are looked up by their key. Classes and properties that this client's schema lacks are dropped, for example `LightingStyle`, `StartDistance` and `ChannelTabsConfiguration`.
 - UDim, UDim2, rectangle, sequence and font properties have no writer yet and are left out.
 - `StreamingEnabled` is forced off because the server does not stream regions.
-- `server/assets/ID` holds images that the place names. They were downloaded once by hand from Roblox. The client asks our server for them.
+- `server/assets/ID` holds the images that the place names and the R15 meshes and animations. They were downloaded once by hand from Roblox. The client asks our server for them.
 
 ### Chat
 
@@ -148,8 +149,13 @@ Objects:
 - Stored form of a script: `RSB1`, u32 0, bytecode. The key is xxh32 of that with seed 42. Byte i is xored with `key[i & 3] + i * 41`.
 - Roblox keeps `game`, `workspace`, `script` and a few other globals live. `luau-compile` reads `workspace.CurrentCamera` once at load, so `compile` puts an assignment that never runs in front of the source to stop that.
 - `server/scripts.mjs` reads the camera, control and character sound scripts from the installed Roblox Studio at `/Applications/RobloxStudio.app` when the server starts. They are newer than the client. `UserInputService.PreferredInput` does not exist here and is replaced with keyboard and mouse. Two sound names are changed to files this build has. Without Studio or `luau-compile` the server starts, says so, and the character cannot be controlled.
-- The Animate script is the client's own, from `content/avatar/scripts/humanoidAnimate.rbxm`.
-- The original animations are not on disk. `server/animations.mjs` holds keyframes made for this project under the original ids: idle, look around, walk, jump, fall, climb, sit and hold tool. Tool swings and emotes have none.
+- The character comes from the client's `content/avatar/characterR15.rbxm`. Its Animate script is `scripts/humanoidAnimateR15LeakFix.rbxm` with the animation list from `animations/humanoidR15AnimateChildren.rbxm`. The script also tries to preload five older animations that are not in `server/assets`. Nothing uses them, so the errors are harmless.
+
+### Core scripts
+
+- The client's menu and home scripts are packed in `ExtraContent/models/DataModelPatch/DataModelPatch.rbxm`. Its SIGN chunk holds Ed25519 signatures by key id over the whole file without the body of that chunk. The keys are built in 6b3c50.
+- `tools/patch.mjs` edits the bytecode and signs the file with `server/keys/patch.pem`. The public half replaces key 9 in `src/edits.txt`. The client still refuses a file with a wrong signature.
+- One edit so far. In `InGameMenu/Components/MainPage` the L key label on the Leave button gets `ZIndex` 2 in place of an unused `LayoutOrder`. The button is always created after the label, so it covered it.
 
 ## Addresses
 
@@ -199,7 +205,8 @@ Server shortcuts:
 - The join script is sent inline in the join answer, so the client's signature check only runs for `joinScriptUrl` and teleports.
 - The server does not filter chat text. It rejects blank text and text over 200 characters.
 - The server ignores physics packets and most items. It never checks movement.
-- The server sends one flag, `FFlagLuaAppUseUIBloxColorPalettes1`. The loading screen script fails without it. All other flags have their built-in defaults.
+- The server sends two flags. The loading screen script fails without `FFlagLuaAppUseUIBloxColorPalettes1`, and the desktop side bar needs `FFlagLuaAppSystemBar`. All other flags have their built-in defaults.
+- The app policy answer in `server/roblox.mjs` is written by hand. With an empty answer the home page uses its phone layout.
 
 HTTP:
 

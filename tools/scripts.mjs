@@ -14,10 +14,13 @@ export function open(d) {
   const varint = () => { let v = 0; for (let k = 1, b = 128; b & 128; k *= 128) v += ((b = u8()) & 127) * k; return v; };
   const version = u8();
   const strings = Array.from({ length: varint() }, () => { const n = varint(); return d.toString('utf8', i, (i += n)); });
+  const marks = { strings: i, protos: [] };
   const protos = Array.from({ length: varint() }, () => {
+    const start = i;
     const p = { stack: u8(), params: u8(), ups: u8(), vararg: u8() };
     p.code = Array.from({ length: varint() }, u32);
     p.k = [];
+    const k = i;
     for (let n = varint(); n--;) {
       const t = u8();
       if (t === 0) p.k.push('nil');
@@ -29,6 +32,7 @@ export function open(d) {
       else if (t === 6) p.k.push(`fn${varint()}`);
       else throw new Error(`constant ${t}`);
     }
+    marks.protos.push({ start, k, end: i });
     p.kids = Array.from({ length: varint() }, varint);
     p.line = varint();
     p.name = strings[varint() - 1] ?? '';
@@ -43,7 +47,7 @@ export function open(d) {
     if (u8()) throw new Error('debug info');
     return p;
   });
-  return { version, strings, protos, main: varint() };
+  return { version, strings, protos, marks, main: varint() };
 }
 
 function show(p, id) {

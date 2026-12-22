@@ -141,3 +141,4 @@ b5d2e9-b5d2fc ;
 1368502-136850b if(web_locked()){goto L1368515;}
 ecc448-ecc44e eax=0;
 1d9af2a-1d9af2d lock_enter(M32(esp,0));esp+=4;
+6b3cae-6b3cb5 M32(ebp,-44)=0x1fb7b8d8;M32(ebp,-40)=0xe0535859;M32(ebp,-36)=0x554c3511;M32(ebp,-32)=0x95156744;M32(ebp,-28)=0x30a5695f;M32(ebp,-24)=0x46a7f6a6;M32(ebp,-20)=0x5eebe825;M32(ebp,-16)=0xbb4915fd;

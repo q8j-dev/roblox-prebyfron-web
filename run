@@ -1,6 +1,7 @@
 #!/bin/sh
 cd "$(dirname "$0")"
 export CLIENT_FILES="${CLIENT_FILES:-$PWD/../files}"
+export CLIENT_SERVER="${CLIENT_SERVER:-http://127.0.0.1:8575}"
 export CLIENT_IMAGE="$PWD/build/client.bin" CLIENT_INDEX="$PWD/build/index.txt" CLIENT_EXTRA="$PWD/build/extra"
 [ $# = 0 ] && set -- $(cat args)
 exec node --stack-size=4000 build/out/client.js "$@"

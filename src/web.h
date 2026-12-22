@@ -26,6 +26,7 @@ u32 web_focused(void);
 u32 web_view_w(void);
 u32 web_view_h(void);
 void web_lock(u32);
+u32 web_locked(void);
 void web_cursor(u32);
 u32 web_dispatcher(u32);
 u32 shift_key(u32);

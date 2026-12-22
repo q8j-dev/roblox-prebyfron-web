@@ -1,3 +1,4 @@
+import { spawnPoint } from './place.mjs';
 import crypto from 'node:crypto';
 import * as world from './world.mjs';
 import { character } from './character.mjs';
@@ -279,7 +280,7 @@ class Connection {
     }, 5000);
   }
   spawn() {
-    this.character = character(this.player, world.services.Workspace, [0, 5, 0], world.guest);
+    this.character = character(this.player, world.services.Workspace, spawnPoint(), world.guest);
     const [model, ...parts] = [...this.character.all()].map((i) => world.created(i, this.strings));
     this.write(world.data(model, world.changed(this.player, 'Character', this.character), ...parts));
   }

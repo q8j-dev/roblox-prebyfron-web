@@ -170,7 +170,7 @@ typedef struct {
   u32 manual;
   u32 owner;
   u32 refs;
-  u32 fn, arg, stack, tid, suspended;
+  u32 fn, arg, stack, tid, suspended, code;
 } Obj;
 #define OBJ(h) ((Obj *)(h))
 static u32 wait_gen;
@@ -326,7 +326,7 @@ static void unref(Obj *o) {
 }
 void sync_free(u32 h) {
   if (isobj(h)) unref(OBJ(h));
-  else if (vfs_is(h)) web_log("file %x freed as a sync object", h), rt_backtrace();
+  else if (vfs_is(h)) vfs_close(h);
 }
 
 extern void rt_tls_callbacks(u32 reason);
@@ -348,8 +348,8 @@ void thread_exit(u32 code) {
   Obj *o = OBJ(my_obj);
   rt_tls_callbacks(3);
   rt_thread_free();
-  (void)code;
   if (o) {
+    o->code = code;
     AS(&o->count, 1);
     bump(o);
     unref(o);
@@ -480,6 +480,14 @@ HAND(26c9538) { ENTER; tls_set(ARG(0), ARG(1)); RETN(2, 1); }
 HAND(26c96d0) { ENTER; lock_init(ARG(0)); RETN(3, 1); }
 HAND(26c9610) { ENTER; M64(ARG(0), 0) = time_date(); RETN(1, 0); }
 HAND(26b40e5) { ENTER; RET(thread_new(ARG(2), ARG(3), ARG(1), ARG(4) & 4, ARG(5))); }
+HAND(2689561) {
+  ENTER;
+  u32 h = ARG(0);
+  if (wait_one(h, 0xffffffff)) RET(4);
+  if (ARG(2)) M32(ARG(2), 0) = OBJ(h)->code;
+  sync_free(h);
+  RET(0);
+}
 HAND(26b403e) { ENTER; thread_exit(ARG(0)); RET(0); }
 HAND(26b4168) { ENTER; thread_exit(ARG(0)); RET(0); }
 HAND(26c0ccb) { ENTER; RET(ARG(0) ? malloc_usable_size((void *)ARG(0)) : 0xffffffff); }

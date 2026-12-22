@@ -8,16 +8,18 @@ A static x86 to C recompile of the unpacked Windows client, changed into a web c
 2. The client's own log works and the main loop runs. Done, seen in Chrome and node.
 3. WebGPU. Done, seen in headless Chrome. `tools/frame.mjs` counted 61 engine frames in one second with 18 draws and 13,389 vertices per frame, and read back the presented texture with 628 colours.
 4. Join. Done, seen in Chrome and node: RakNet handshake, schema, services, local player, spawn request, pings.
-5. Baseplate. Done, seen in Chrome: the studded baseplate from the server is in the read-back texture.
+5. Baseplate. Done, seen in Chrome: the server loads `server/places/Baseplate.rbxlx`, saved by the current Roblox Studio, with its grid, sky, lighting and spawn pad.
 6. Character. Done, seen in headless Chrome with real key and mouse events. `./c` logged the position every half second: W and D moved the character at 16 studs a second, space jumped and landed, right drag turned the camera and the wheel zoomed it out. The camera kept its distance the whole time. Idle, walk, jump and fall animations play. The character respawns 5 seconds after death or after falling out of the world.
+
+7. Menu, player list and chat. Done, seen in headless Chrome with real clicks and keys. The client's own scripts draw them. People, Settings, Report, Controls, respawn, full screen and Leave work. Leave returns to the client's own Home page, which stays empty. Chat messages go to the server and come back as text and a bubble.
+8. Sound. Done, recorded in headless Chrome by `test/sound.mjs`. The recording matches `action_jump.mp3` (correlation 0.999) and `action_footsteps_plastic.mp3` at 1.85 times speed (0.995). Volume 3 gives 30% of the level of volume 10.
+9. Cursor. Done, seen in headless Chrome: the client's arrow and hand pictures become the canvas cursor. A right drag locks the mouse and the client draws the arrow where the drag began.
 
 Not started, for the owner to choose from:
 
-- The in-game menu, player list and chat do not appear. The loading screen script runs.
-- Audio output.
-- More than one player. Players who are in the game at the same time do not see each other.
-- App policy, thumbnail and economy answers. The server returns 404 for them and the client carries on.
-- The 1,328 Windows calls left in code that has not run.
+- More than one player. Players who are in the game at the same time do not see each other or their chat.
+- Data for the Home page that Leave opens, and thumbnails. The server returns 404 for them and the client carries on.
+- The Windows calls left in code that has not run. Invite Friends, Performance Stats, Micro Profiler and the developer console were not opened.
 
 ## Build and run
 
@@ -26,6 +28,8 @@ Not started, for the owner to choose from:
 - `node tools/chrome.mjs http://127.0.0.1:8574/ SECONDS shot.png > build/chrome.log` runs headless Chrome.
 - `./c` restarts the server, plays `test/walk.mjs` in headless Chrome and prints what the character did. The pictures are `build/walk0.png` to `walk4.png`. `./j` does a timed run in node and prints warnings and errors.
 - `WATCH=NAME ./srv` also sends `test/NAME.lua` as a player script: `watch` logs positions and input, `fall` drops the character off the edge, `reset` kills it. Use `warn` in these scripts. This build does not log `print`.
+- `./cc TEST.mjs [N] [M]` restarts the server, runs a page test from `test/` in headless Chrome and prints errors: `chat`, `menu`, `more`, `sound`. `test/hands.mjs` holds the key and mouse helpers. `node tools/scripts.mjs list|show|find NAME` reads the client's packed scripts.
+- `PLACE=file.rbxlx ./srv` serves another place.
 - `./run test` runs 13 checks of the crypto and memory functions.
 - `(cd recomp && cargo build --release --offline)` rebuilds the recompiler.
 - `./rc dis ADDR` disassembles, `./rc xrefs build/xrefs.txt` refreshes the cross references, `./rc vmclass ADDR` says if a function has real VM entries, `./rc vm ADDR STEPS` traces protected code offline. `./q` searches: `d` disassembly, `c` generated C, `x` references, `s` string, `v` vtable, `mem` bytes.
@@ -127,6 +131,17 @@ Objects:
 - When the character dies the client deletes its Motor6Ds. When it falls below the world the client sends `NetworkOwnerChanged` with the server's id. The server respawns the character on either.
 - The client contains the server classes too. Server 37ed0a8, ServerReplicator 37e49b4, its join order eae790, writers e73200 (93), e71dd0 (81), e73330 (97).
 
+### Places
+
+- `server/place.mjs` reads `.rbxlx`. Newer Studio names are translated: `TextureContent` to `Texture`, `SkyboxBackContent` to `SkyboxBk`, `SignalBehavior2` to `SignalBehavior`. Shared strings are looked up by their key. Classes and properties that this client's schema lacks are dropped, for example `LightingStyle`, `StartDistance` and `ChannelTabsConfiguration`.
+- UDim, UDim2, rectangle, sequence and font properties have no writer yet and are left out.
+- `StreamingEnabled` is forced off because the server does not stream regions.
+- `server/assets/ID` holds images that the place names. They were downloaded once by hand from Roblox. The client asks our server for them.
+
+### Chat
+
+- The client sends `ClientToServerMessageReplicateSignal` and expects `ServerToClientMessageReplicateSignal` with status 2. The input bar needs `TargetTextChannel`, and `Player.ChatPrivacyMode` must be 0.
+
 ## Scripts
 
 - The client has no Luau compiler. The loader 75a7d0 takes bytecode version 3 only, with opcodes multiplied by 227. `server/luau.mjs` runs the installed `luau-compile` and converts its version 14 output.
@@ -147,7 +162,8 @@ Objects:
 - Lua: state creation 7a1c40, service setup 7d87e0, waiting scripts 7d5fb0, thread setup 7c3950.
 - Reflection: class descriptor 1a5c7b0, member 1a5cfd0, property 1a5e0f0. Names: table 41b51d4, create b57a00, look up b57a30, checked look up 18a5ac0.
 - DataModel start: 11f3050, 11ef5b0, 11f0110. DataModel patch: 15f6870, 1601260. Binary model reader a2ea30.
-- FMOD: create 1637910, init 16399c0, OS init 1d93bc0.
+- FMOD: create 1637910, init 16399c0, OS init 1d93bc0, output registration 1d94eb0 and 1db5080. WASAPI output: drivers 1dfa3a0, init 1dfa910, close 1dfae20, mixer step 1dfb010.
+- Cursor: picker 13688d0, engine drawing 1368c90, window cursor 71c920, mouse lock 71c770.
 - Anti-cheat: singleton bc7810, functions bc1600 to bc8c10. BadAppCheckerJob e7d4c0, MemoryCheckerJob e7e3b0.
 - `ref/virtualized_functions.txt` lists the 47 protected functions known at the start.
 
@@ -165,6 +181,7 @@ Anti-tamper and anti-cheat:
 - Ping and pong (ee9d40, fbd770) are rewritten. They report 0 for the anti-cheat hash and never send its six extra words.
 - 1e2f8f0 returns an empty hardware id. 762310 returns 0. bc4020 returns a random number for the memory statistics session.
 - 122e5c0 checked its caller and then scaled the physics step rate. Only the scaling is left.
+- The caller check in the core script loader 7daac0 is removed. bc5d30, the shutdown of an anti-cheat thread that never starts, only sets its flag.
 - Humanoid state changes: the caller checks in 8219e0 and the tamper check at the end of 821e60 are gone.
 
 System:
@@ -180,6 +197,7 @@ System:
 Server shortcuts:
 
 - The join script is sent inline in the join answer, so the client's signature check only runs for `joinScriptUrl` and teleports.
+- The server does not filter chat text. It rejects blank text and text over 200 characters.
 - The server ignores physics packets and most items. It never checks movement.
 - The server sends one flag, `FFlagLuaAppUseUIBloxColorPalettes1`. The loading screen script fails without it. All other flags have their built-in defaults.
 
@@ -190,6 +208,8 @@ HTTP:
 
 Input, audio, display:
 
-- Clipboard, touch, IME and custom cursors are missing. The gamepad thread returns at once. The Oculus probe reports no headset.
-- There is no audio output. The device change watcher is off.
+- Clipboard, touch and IME are missing. The gamepad thread returns at once. The Oculus probe reports no headset.
+- FMOD's own mixer fills a ring buffer that `web/sound.js` plays at 48 kHz stereo. The buffer is 4096 frames, 85 ms. Browsers stay silent until the first click or key. Recording devices are reported as none and the device change watcher is removed.
+- The camera and the face tracker report themselves as unavailable.
+- Device info is made up: 8192 MB of memory, 4096 MB free, no CPU speed.
 - WebGPU backend: points are always 1 px, there is no wireframe fill, no border sampler, RGB5A1 is expanded, and debug markers, GPU timers and VR are dropped.

@@ -88,9 +88,13 @@ const routes = [
   [/^(ephemeralcounters|ecsv2|metrics)\./, /^\//, () => json({})],
   [/^www\./, /^\/client-status\//, () => json({})],
 ];
+const picture = (id) => {
+  const p = new URL(`./assets/${Number(id)}`, import.meta.url);
+  return fs.existsSync(p) ? fs.readFileSync(p) : null;
+};
 const asset = (q) => {
   const id = q.query.get('id');
-  const body = animation(id);
+  const body = animation(id) ?? picture(id);
   if (!body) console.log(`no asset ${id}`);
   return body ? { status: 200, type: 'application/octet-stream', body } : json({ errors: [{ code: 404, message: 'NotFound' }] }, 404);
 };

@@ -62,3 +62,4 @@ HAND(bc4020) {
   getentropy(&v, 4);
   RET(v);
 }
+HAND(bc5d30) { ENTER; M8(ecx, 0x9c) = 1; RET(0); }

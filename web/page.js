@@ -35,7 +35,8 @@ const key = (e, down) => {
     else if (k[0] === 8 || k[0] === 13) api.event(0x102, k[0], 1);
   }
 };
-const cursors = ['default', 'none'];
+const wake = () => { if (Module.speaker && Module.speaker.state === 'suspended' && !closed) Module.speaker.resume(); };
+let cursor = 'default';
 function start() {
   addEventListener('resize', size);
   addEventListener('fullscreenchange', () => {
@@ -55,7 +56,9 @@ function start() {
     const n = Math.max(-1200, Math.min(1200, Math.round(-e.deltaY * (e.deltaMode ? 40 : 1.2))));
     if (n) mouse(e, 0x400, n);
   }, { passive: false });
-  addEventListener('keydown', (e) => key(e, 1));
+  addEventListener('keydown', (e) => { wake(); key(e, 1); });
+  addEventListener('pointerdown', wake);
+  addEventListener('pointerup', wake);
   addEventListener('keyup', (e) => key(e, 0));
   const state = () => {
     const s = api.state() >>> 2;
@@ -66,7 +69,7 @@ function start() {
     if (h[s + 7] && !full) document.documentElement.requestFullscreen().catch(() => {});
     if (!h[s + 7] && full) document.exitFullscreen();
     if (h[s + 10] && note.textContent === 'Loading') note.textContent = '';
-    canvas.style.cursor = cursors[h[s + 8] ? 1 : 0];
+    canvas.style.cursor = h[s + 6] ? 'none' : cursor;
   };
   const loop = () => { if (closed) return; state(); requestAnimationFrame(loop); };
   size();
@@ -78,7 +81,15 @@ var Module = {
   locateFile: (p) => '/out/' + p,
   print: (t) => console.log(t),
   printErr: (t) => console.log(t),
-  onExit: (c) => { closed = true; for (const k in api) api[k] = () => 0; fail('Roblox has closed.'); console.log('exit ' + c); },
+  onExit: (c) => { closed = true; Module.clientSound.close(); for (const k in api) api[k] = () => 0; fail('Roblox has closed.'); console.log('exit ' + c); },
+  clientCursor: (d, w, h, x, y) => {
+    if (!d) { cursor = 'none'; return; }
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(d.buffer), w, h), 0, 0);
+    cursor = `url(${c.toDataURL()}) ${x} ${y}, default`;
+  },
   preRun: [() => {
     api = { resize: Module._web_resize, mouse: Module._web_mouse, key: Module._web_key, event: Module._web_event, focus: Module._web_focus, state: Module._web_state };
   }],

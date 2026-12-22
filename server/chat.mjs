@@ -1,11 +1,12 @@
 import { Instance, fired, services } from './world.mjs';
+import './place.mjs';
 
 const chat = services.TextChatService;
 Object.assign(chat.properties, { ChatVersion: 1, CreateDefaultTextChannels: true, CreateDefaultCommands: true });
 const channels = new Instance('Folder', { Name: 'TextChannels' }, chat);
 const general = new Instance('TextChannel', { Name: 'RBXGeneral' }, channels);
 const system = new Instance('TextChannel', { Name: 'RBXSystem' }, channels);
-for (const [name, more] of [['ChatWindowConfiguration'], ['ChatInputBarConfiguration', { TargetTextChannel: general }], ['BubbleChatConfiguration']]) new Instance(name, { Enabled: true, ...more }, chat);
+for (const [name, more] of [['ChatWindowConfiguration'], ['ChatInputBarConfiguration', { TargetTextChannel: general }], ['BubbleChatConfiguration']]) Object.assign((chat.children.find((c) => c.class.name === name) ?? new Instance(name, {}, chat)).properties, { Enabled: true, ...more });
 const commands = new Instance('Folder', { Name: 'TextChatCommands' }, chat);
 for (const [Name, PrimaryAlias, SecondaryAlias = ''] of [
   ['RBXConsoleCommand', '/console'],

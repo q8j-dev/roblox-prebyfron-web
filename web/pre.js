@@ -94,3 +94,21 @@ Module.clientSocket = (() => {
     },
   };
 })();
+Module.clientSound = (() => {
+  let node = null;
+  return {
+    async open(at) {
+      if (typeof AudioContext !== 'function') return;
+      const out = Module.speaker ||= new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+      await out.audioWorklet.addModule('/sound.js');
+      node = new AudioWorkletNode(out, 'client', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { memory: HEAPU32.buffer, at } });
+      node.connect(out.destination);
+    },
+    close() {
+      if (node) node.disconnect();
+      node = null;
+      if (Module.speaker) Module.speaker.suspend();
+    },
+  };
+})();
+Module.clientCursor ||= () => {};

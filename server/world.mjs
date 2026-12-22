@@ -66,20 +66,6 @@ export const services = Object.fromEntries([
   'LocalizationService', 'MaterialService', 'JointsService', 'InsertService',
 ].map((n) => [n, service(n)]));
 
-export const baseplate = new Instance('Part', {
-  Name: 'Baseplate',
-  Anchored: true,
-  CFrame: [0, -8, 0],
-  size: [512, 16, 512],
-  Color3uint8: [91, 91, 91],
-  Material: 256,
-  Locked: true,
-  CanCollide: true,
-  CanQuery: true,
-  CanTouch: true,
-  shape: 1,
-}, services.Workspace);
-
 export function globals() {
   const w = new Writer().u8(0x81);
   w.bool(false).bool(true).bool(true).bool(true).bool(false).bool(true);

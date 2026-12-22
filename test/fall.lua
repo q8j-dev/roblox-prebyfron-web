@@ -6,7 +6,7 @@ local function watch(body)
 	h.HealthChanged:Connect(function(n) warn("watch health", n) end)
 	body.AncestryChanged:Connect(function() warn("watch moved", body.Parent) end)
 	wait(3)
-	body.HumanoidRootPart.CFrame = CFrame.new(300, 10, 0)
+	body.HumanoidRootPart.CFrame = CFrame.new(1100, 10, 0)
 end
 player.CharacterAdded:Connect(watch)
 if player.Character then spawn(function() watch(player.Character) end) end

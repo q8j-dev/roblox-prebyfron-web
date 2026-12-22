@@ -56,3 +56,7 @@ HAND(268954c) { ENTER; RET(4); }
 HAND(1cb4880) { ENTER; random_bytes(ARG(0), ARG(1)); RET(1); }
 HAND(6f2710) { ENTER; RETN(1, 0); }
 HAND(1a445e0) { ENTER; RET(0); }
+HAND(e43350) { ENTER; str_new(ARG(0), "8192"); RETN(1, ARG(0)); }
+HAND(e42e80) { ENTER; str_new(ARG(0), "4096"); RETN(1, ARG(0)); }
+HAND(e43180) { ENTER; str_new(ARG(0), (const char *)0x295c9f0); RETN(1, ARG(0)); }
+HAND(b65920) { ENTER; M32(ecx, 0) = M32(ecx, 4) = M32(ecx, 8) = 0; RET(ecx); }

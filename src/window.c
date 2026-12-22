@@ -3,6 +3,7 @@
 #include <emscripten.h>
 #include <emscripten/threading.h>
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 WebWindow web_view = {1280, 720, 1, 1920, 1080, 1, 0, 0, 1};
@@ -79,6 +80,7 @@ EMSCRIPTEN_KEEPALIVE void web_mouse(int x, int y, int dx, int dy, u32 buttons, i
   *(int *)(r + 0x34) = y;
   m->lp = (u32)r;
   put(m);
+  web_post(1, 0x200, 0, (u32)y << 16 | (x & 0xffff));
 }
 EMSCRIPTEN_KEEPALIVE void web_key(u32 vk, u32 scan, u32 flags, u32 down) {
   Msg *m = calloc(1, sizeof *m);
@@ -96,10 +98,40 @@ EMSCRIPTEN_KEEPALIVE void web_key(u32 vk, u32 scan, u32 flags, u32 down) {
 }
 EMSCRIPTEN_KEEPALIVE WebWindow *web_state(void) { return &web_view; }
 
+HAND(71cab0) { ENTER; RETN(2, 0); }
 u32 web_window(void) { return 1; }
 u32 web_focused(void) { return web_view.focus; }
 void web_lock(u32 on) { web_view.lock = on; }
-void web_cursor(u32 on) { web_view.cursor = on; }
+u32 web_locked(void) { return web_view.lock; }
+void web_cursor(u32 p) {
+  u32 w = 0, h = 0, x0 = 0, y0 = 0, x1 = 0, y1 = 0, *out = 0;
+  if (p) {
+    u32 data = M32(p, 0x1c), n = M32(p, 0x20);
+    w = M32(p, 0x24), h = M32(p, 0x28);
+    x0 = w, y0 = h;
+    out = malloc(w * h * 4 + 4);
+    for (u32 y = 0; y < h; y++)
+      for (u32 x = 0; x < w; x++) {
+        u8 *s = (u8 *)(data + (y * w + x) * n);
+        u32 a = n == 4 ? s[3] : n == 2 ? s[1] : 255;
+        out[y * w + x] = (n < 3 ? s[0] * 0x10101u : s[0] | s[1] << 8 | s[2] << 16) | a << 24;
+        if (!a) continue;
+        if (x < x0) x0 = x;
+        if (x >= x1) x1 = x + 1;
+        if (y < y0) y0 = y;
+        if (y >= y1) y1 = y + 1;
+      }
+    if (w / 2 < x0) x0 = w / 2;
+    if (h / 2 < y0) y0 = h / 2;
+    if (w / 2 >= x1) x1 = w / 2 + 1;
+    if (h / 2 >= y1) y1 = h / 2 + 1;
+    for (u32 y = y0; y < y1; y++) memmove(out + (y - y0) * (x1 - x0), out + y * w + x0, (x1 - x0) * 4);
+  }
+  MAIN_THREAD_ASYNC_EM_ASM({
+    Module.clientCursor($0 ? HEAPU8.slice($0, $0 + $1 * $2 * 4) : null, $1, $2, $3, $4);
+    _free($0);
+  }, out, x1 - x0, y1 - y0, w / 2 - x0, h / 2 - y0);
+}
 u32 web_dispatcher(u32 thread) { return 0x10000 + thread; }
 u32 shift_key(u32 scan) { return scan == 0x36 ? 0xa1 : 0xa0; }
 
@@ -163,7 +195,6 @@ HAND(b46260) {
   g_x0 = x;
   RET(0);
 }
-HAND(71cab0) { ENTER; RETN(2, 0); }
 HAND(72ff00) { ENTER; M8(ecx, 0x10) = 1; web_view.full = 1; RET(1); }
 HAND(72fbe0) { ENTER; M8(ecx, 0x10) = 0; web_view.full = 0; RET(1); }
 HAND(730320) { ENTER; RET(0); }
@@ -196,4 +227,11 @@ HAND(ad79c0) {
   char s[2] = {scan < sizeof keys ? keys[scan] : scan == 0x4a ? '-' : scan == 0x4e ? '+' : 0, 0};
   str_new(out, s);
   RETN(2, out);
+}
+HAND(e43300) {
+  ENTER;
+  char s[32];
+  snprintf(s, sizeof s, "%ux%u", web_view.sw, web_view.sh);
+  str_new(ARG(0), s);
+  RETN(1, ARG(0));
 }

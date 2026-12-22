@@ -303,7 +303,11 @@ class Connection {
 export function connect(peer) {
   let c;
   const timer = setInterval(() => c?.keys && c.tick(), 500);
-  peer.close = () => clearInterval(timer);
+  peer.close = () => {
+    clearInterval(timer);
+    peer.character?.remove();
+    peer.player?.remove();
+  };
   peer.message = (d) => {
     const from = d.subarray(0, 6);
     c ||= new Connection((b) => peer.send(Buffer.concat([from, b])), 49152);

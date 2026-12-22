@@ -1,4 +1,5 @@
 #include "web.h"
+#include <unistd.h>
 u32 f_b57a00(u32, u32), f_b57a30(u32, u32);
 HAND(18a5ac0) {
   ENTER;
@@ -54,4 +55,10 @@ HAND(fbd770) {
   }
   rt_callf(f_e9ed10, s, 0, 2, (u32)b, 46);
   RETN(1, 1);
+}
+HAND(bc4020) {
+  ENTER;
+  u32 v;
+  getentropy(&v, 4);
+  RET(v);
 }

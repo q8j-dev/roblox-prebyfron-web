@@ -7,11 +7,11 @@ A static x86 to C recompile of the unpacked Windows client, changed into a web c
 1. The client builds, loads in headless Chrome 160 and runs its startup and static constructors. Done, seen in Chrome.
 2. The client's own log works and the main loop runs. Done, seen in Chrome and node.
 3. WebGPU. The device starts on the real GPU in Chrome. No frame drawn by the engine is confirmed yet. A light grey screenshot exists, but it may be a clear colour.
-4. Join. In node the client redeems the launch ticket, launches the game datamodel, asks `gamejoin.roblox.com/v1/join-game` and gets an answer from our server. The network handshake is not started.
-5. Baseplate. Not started.
-6. Character, camera and input. Not started. The page sends input to the client but nobody has tested it.
+4. Join. Done in node only: RakNet handshake, schema, services, local player, spawn request, pings. Not run in Chrome yet.
+5. Baseplate. The server sends it and the client reads it without errors in node. Nobody has seen it rendered.
+6. Character. The server sends an R6 character when the client asks for one. The client simulates it in node. Camera, scripts, animation and input are not done.
 
-Next: get the join script to run, write the WebSocket path for RakNet, then write the RakNet server.
+Next: run the join in Chrome, count engine draws, read back the presented texture, fix rendering until the baseplate shows. Then remove `src/subst.txt` area by area. Then finish step 6.
 
 ## Build and run
 
@@ -27,7 +27,7 @@ Next: get the join script to run, write the WebSocket path for RakNet, then writ
 - `gen/` is generated and never edited. The exe image sits at its own addresses in wasm memory, so an exe address is a wasm address.
 - `HAND(addr)` in `src/` replaces a whole client function.
 - `src/edits.txt` replaces ranges inside a function: `START-END C code`. The code may use registers, `M8/M16/M32(base, off)` and `goto Ladr;`. The recompiler follows those jumps.
-- `src/subst.txt` maps some imported Windows functions to web functions of ours at the call site, for example critical sections, events, file reads and heap calls. This is a compromise against the rule "no Win32 emulation layer": those call sites were not rewritten one by one. Every import without an entry stops with its name.
+- `src/subst.txt` maps some imported Windows functions to web functions of ours at the call site, for example critical sections, events, file reads and heap calls. This breaks the rule "no Win32 emulation layer" and has to go. No new entries. Rewrite the client and CRT functions that make the calls, then delete the entries. 195 lines are left.
 - `src/patch.txt` holds byte patches applied before translation. It is empty.
 
 ### Rules that cost time to learn
@@ -68,6 +68,42 @@ Objects:
 - `e5be90` runs the join script. The fields it reads are in `server/roblox.mjs`.
 - The CoreScript patch file keeps its real ed25519 signature check (`15f9fb0`, keys at 415ef80), which passes.
 
+## Network protocol
+
+### Transport
+
+- One WebSocket per RakNet socket, `ws://HOST/udp`. A binary frame is 4 bytes IP, u16 BE port, datagram. `src/net.c`, `server/socket.mjs`.
+- Offline messages carry the magic at 29a5554, `00ffff00fefefefefdfdfdfd12345678`. 7b open 1, 7e reply 1, 78 request 2, 7d reply 2.
+- Request 2: `78 | magic | 03 | header length | u16 BE cipher length | u16 key id | client x25519 key`, then ciphertext, 12-byte nonce, 16-byte tag. The client seals it to an embedded "local" key pair, public 29a56c4, private 29a56a4. The server uses that pair, so no key is replaced.
+- Session keys: blake2b-512 of the shared secret, client key and server key. First half is server to client. Cipher is chacha20-poly1305.
+- Connected datagram: ciphertext, u16 LE low counter, tag. The nonce is `UniqueNumber` with the counter added to its first 8 bytes. Inside is standard RakNet 4.
+- The bodies of 90 and 8a are scrambled. For 90 the key byte i is `(i * 7) ^ fe`.
+- Functions: RakPeer ecb480, Startup ecc9d0, receive loop edd0b0, offline dispatcher ed71f0, connected switch edb6c0, reliability receive fad050, send fb0e80.
+
+### Packets
+
+- The client's packet switch is e81060, its base is f0a380.
+- 93 flags: `u8, u16 BE count, (name, value)*`. We send none.
+- 97 schema: `u32 BE packed size, u32 BE raw size, zstd`. `server/schema.bin` is this packet, produced once by the client's own writer f9e810. `server/schema.mjs` parses it: 303 enums, 413 classes, 5602 properties, 4120 events, 18 link prefixes. The last 1676 bytes are a second string list that is not parsed.
+- 81 services: `streaming, bool, 3 workspace flags, CharacterAutoLoads, varint client peer id, varint count, (ref, u16 class, bool, bool)*`. The client takes the peer id as its own network id. We use 3. The server is 1. 2 and ffffffff have special meanings.
+- 92 is the place id check. The client asks, we answer `92 01`, and the client then sends its spawn request. It crashes if its local player does not exist yet, so the server sends a ping after the player and answers 92 when the pong arrives.
+- 83 data: items until a 0 byte. 84 marker: u32 BE. 85 physics, 15 disconnect, 98 kick with a string.
+
+### Items in 83
+
+- A reference is a varint scope and a u32 LE id. Scope 0 is null. The client maps its own peer id to scope 0.
+- 01 delete: ref.
+- 02 new instance, reader f75060: ref, u16 class, bool, property list for linked types (3, 6, 1c, 21, 22, 2f), ff, property list for the rest, ff, shared strings, parent ref. A Player whose UserId matches becomes the local player (f726d0, 16cb090).
+- 03 property: ref, u16 global property id, bool, value. The client sends `bool, zigzag version if true` in place of the bool.
+- 05 ping: `flags, u64 time, u32`, 3 floats when the client sends it, two u32. 06 is the answer with flag 1, the same time, and six more u32.
+- 07 event: ref, u16 global event id, arguments by schema type.
+- 08 spawn request: two u32, player ref.
+- 0b join data, reader f91980: u32 BE count, packed size, raw size, zstd of `ref, u16 class, bool, one property list, ff, parent ref`.
+- 10 tag: u32. 12 after the top services, 13 when the game is loaded.
+- A property index is absolute in the class and must rise.
+- Types: 2 and 8 string, 7 enum varint, 9 bool, a zigzag, b f32, c f64, 12 u16, 13 three floats, 14 three bytes, 15 two floats, 16 three floats, 1b CFrame (position, then 0 and a 6-byte quaternion, or an orientation id), 1c ref, 21 link, 22 varint, 2c zigzag 64, 2f 16-byte hash of a shared string, 31 name (length byte, 7f for a long name, 80 and up for a dictionary index). A link is a plain string in join data. In items it starts with `prefix index * 2`, index 0 is the empty prefix.
+- The client contains the server classes too. Server 37ed0a8, ServerReplicator 37e49b4, its join order eae790, writers e73200 (93), e71dd0 (81), e73330 (97).
+
 ## Addresses
 
 - CRT and startup: entry 269d50f, WinMain 720420, `__xi` 28c717c, `__xc` 28b6b34 to 28c7168, TLS template 574dbe0, TLS index 3ee01a8.
@@ -94,14 +130,26 @@ Anti-tamper and anti-cheat:
 - 18a5ac0 is rewritten by hand in `src/protected.c`. It looks a name up. With dl = 1 it first turns the name into 30 hidden characters: name[i % length] plus 1e for i = 0, plus de + i for odd i, plus 9e + i for even i.
 - Real VM entries not rewritten yet stop with `VM entry X from function Y`.
 
+- Jobs not started: BadAppCheckerJob, MemoryCheckerJob, MemoryCheckerCheckerJob, CsrJob, ClientVisualEffectJob (e8d95c). The debugger check threads at 5c18d6b and 5c17ddb are skipped.
+- Ping and pong (ee9d40, fbd770) are rewritten. They report 0 for the anti-cheat hash and never send its six extra words.
+- 1e2f8f0 returns an empty hardware id. 762310 returns 0. bc4020 returns a random number for the memory statistics session.
+- 122e5c0 checked its caller and then scaled the physics step rate. Only the scaling is left.
+- Humanoid state changes: the caller checks in 8219e0 and the tamper check at the end of 821e60 are gone.
+
 System:
 
+- WSAStartup, WSACleanup and the don't-fragment option are removed.
 - The network probe, process list, old log cleanup, crash upload, WebView2 and the updater are off.
 - Every registry read fails. The OS version is fixed at 10.0.19045. The region and environment are empty.
 - DPAPI tokens are stored as plain text in memory. Files are written to memory only and are gone after a reload.
 - Time zone is UTC. The C locale and en-US are the only locales. Resource strings are empty.
 - Message boxes are only logged. `signal()` does nothing. `setjmp` and SEH `__except` blocks stop.
 - AVX and x86 crypto instructions stop. The client is told the CPU has neither.
+
+Server shortcuts:
+
+- The join script is sent inline in the join answer, so the client's signature check only runs for `joinScriptUrl` and teleports.
+- The server ignores physics packets and most items. It never checks movement.
 
 HTTP:
 

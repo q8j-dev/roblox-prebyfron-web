@@ -42,6 +42,11 @@ export class Instance {
     this.list(w, (p) => !linked.has(p.type));
     reference(w, this.parent);
   }
+  remove() {
+    const list = this.parent?.children;
+    if (list) list.splice(list.indexOf(this), 1);
+    this.parent = null;
+  }
   *all() {
     yield this;
     for (const c of this.children) yield* c.all();
@@ -93,6 +98,7 @@ export function compressed(data) {
 
 export function joinData(instances) {
   const w = new Writer();
+  w.plain = true;
   for (const i of instances) i.write(w);
   return new Writer().u8(0x0b).u32(instances.length).bytes(compressed(w.done())).done();
 }

@@ -45,7 +45,7 @@ const writers = {
     quaternion(w, v.length > 3 ? v.slice(3) : [1, 0, 0, 0, 1, 0, 0, 0, 1]);
   },
   0x1c: reference,
-  0x21: (w, v) => w.u8(0).string(v),
+  0x21: (w, v) => (w.plain ? w : w.u8(0)).string(v),
   0x29: (w, v) => { w.bool(v); v?.forEach((n) => w.f32(n)); },
   0x33: (w, v) => w.u8(0),
   0x22: (w, v) => w.varint(v),

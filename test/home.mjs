@@ -1,0 +1,21 @@
+import { hands } from './hands.mjs';
+export default async (one) => {
+  await one.sleep(1500);
+  const two = await one.open();
+  await one.sleep(4000);
+  const { click, tap } = hands(one);
+  await tap('Escape');
+  await one.sleep(1200);
+  await click(291, 533);
+  await one.sleep(1200);
+  await click(264, 387);
+  await one.sleep(6500);
+  await one.shot('build/home0.png');
+  await click(186, 434);
+  await one.sleep(3500);
+  await one.shot('build/home1.png');
+  await click(691, 532);
+  await one.sleep(6000);
+  await one.shot('build/home2.png');
+  await two.close();
+};

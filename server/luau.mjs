@@ -187,9 +187,11 @@ export function convert(binary) {
   return Buffer.concat([Buffer.from([3]), varint(strings.length), ...strings.flatMap((s) => [varint(s.length), s]), varint(protos.length), ...protos, varint(r.varint())]);
 }
 
+const live = 'if false then Game, Workspace, _G, game, plugin, script, shared, workspace = nil end ';
+
 export function compile(source, name) {
   const file = path.join(os.tmpdir(), `client-${process.pid}.luau`);
-  fs.writeFileSync(file, source);
+  fs.writeFileSync(file, live + source);
   const run = spawnSync('luau-compile', ['--binary', '-O1', '-g1', file], { maxBuffer: 1 << 26 });
   fs.unlinkSync(file);
   if (run.status || run.stdout[0] > 32) throw new Error(`${name}: ${run.stdout}${run.stderr}`);

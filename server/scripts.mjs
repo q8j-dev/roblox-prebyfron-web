@@ -27,3 +27,7 @@ if (available) {
   module(`${root}StarterPlayerScripts/PlayerModule.module.lua`, `${root}StarterPlayerScripts/PlayerModule.module`, 'PlayerModule', place);
 }
 new Instance('StarterCharacterScripts', {}, services.StarterPlayer);
+if (process.env.WATCH && available) {
+  const file = new URL(`../test/${process.env.WATCH}.lua`, import.meta.url).pathname;
+  new Instance('LocalScript', { Name: 'Watch', Source: read(file) }, services.StarterPlayer.children.find((i) => i.class.name === 'StarterPlayerScripts'));
+}

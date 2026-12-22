@@ -4,6 +4,7 @@ mod ana;
 mod image;
 mod stats;
 mod trace;
+mod vm;
 use disco::*;
 use image::*;
 use rayon::prelude::*;
@@ -32,7 +33,9 @@ fn hard_tables(im: &Image, d: &Disco) -> Vec<u32> {
         }
     }
     let mut used: Vec<u32> = markers("src", "f_").iter().filter_map(|x| u32::from_str_radix(x, 16).ok()).filter(|x| d.in_code(*x)).collect();
+    used.extend(overrides("src").into_iter().filter(|x| d.in_code(*x)));
     used.sort();
+    used.dedup();
     o.extend(used);
     o
 }
@@ -198,6 +201,14 @@ fn main() {
         trace::run(&im, u32::from_str_radix(&a[3], 16).unwrap(), a[4].parse().unwrap(), a.len() > 5);
         return;
     }
+    if a.get(2).map(|x| x == "vm").unwrap_or(false) {
+        vm::run(&im, u32::from_str_radix(&a[3], 16).unwrap(), a[4].parse().unwrap());
+        return;
+    }
+    if a.get(2).map(|x| x == "vmclass").unwrap_or(false) {
+        stats::vmclass(&im, &a[3..].iter().map(|x| u32::from_str_radix(x.trim_start_matches("0x"), 16).unwrap()).collect::<Vec<_>>());
+        return;
+    }
     let t = im.section(".text");
     let fx = im.section(".fixed");
     let mut d = Disco {
@@ -212,6 +223,9 @@ fn main() {
         noret: HashSet::new(),
         tabset: HashSet::new(),
         reject: HashSet::new(),
+        vmp: (im.section(".vmp0").start, im.section(".vmp1").end),
+        mutc: Default::default(),
+        jumps: jumps(),
     };
     d.find_funcinfo(&im);
     for _ in 0..8 {
@@ -439,6 +453,23 @@ fn markers(dir: &str, m: &str) -> HashSet<String> {
         if matches!(p.extension().and_then(|x| x.to_str()), Some("c") | Some("cpp")) {
             for part in std::fs::read_to_string(p).unwrap().split(m).skip(1) {
                 o.insert(part.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect());
+            }
+        }
+    }
+    o
+}
+
+pub fn jumps() -> HashMap<u32, u32> {
+    let mut o = HashMap::new();
+    let p = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/edits.txt");
+    for l in std::fs::read_to_string(p).unwrap().lines() {
+        if let Some((r, c)) = l.split_once(' ') {
+            if c.contains("if") {
+                continue;
+            }
+            if let Some(q) = c.trim_end_matches(';').rsplit_once("goto L") {
+                let a = r.split('-').next().unwrap();
+                o.insert(u32::from_str_radix(a, 16).unwrap(), u32::from_str_radix(q.1, 16).unwrap());
             }
         }
     }

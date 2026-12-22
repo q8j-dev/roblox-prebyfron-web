@@ -890,11 +890,21 @@ impl<'a> G<'a> {
             }
             Shld | Shrd => {
                 let n = if i.op2_kind() == OpKind::Register { "(ecx&31)".to_string() } else { format!("{}", (i.immediate(2) as u32) & 31) };
-                if w != 32 {
+                if w != 32 && m0 {
                     self.trap(i.ip32());
                     return;
                 }
                 let b = regrd(i.op1_register());
+                if w != 32 {
+                    p!("{{u32 n={},b={},a={},r=a;if(n&&n<=16)r=(u16)(", n, b, regrd(i.op0_register()));
+                    p!("{});", if m == Shld { "((a<<16|b)<<n)>>16" } else { "(b<<16|a)>>n" });
+                    p!("{}", regwr(i.op0_register(), "r"));
+                    if self.need.m != 0 {
+                        self.mat(&[(ZF, "(r==0)"), (SF, "((r>>15)&1)"), (PF, "parity((u8)r)"), (OF, "0"), (CF, "0")]);
+                    }
+                    p!("}}");
+                    return;
+                }
                 if m0 {
                     p!("{{u32 t={};u32 n={},b={},a=M32(t,0),r;", self.addr(i), n, b);
                 } else {

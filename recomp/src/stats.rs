@@ -62,6 +62,9 @@ pub fn dis(im: &Image, a: u32) {
         noret: HashSet::new(),
         tabset: HashSet::new(),
         reject: HashSet::new(),
+        vmp: (im.section(".vmp0").start, im.section(".vmp1").end),
+        mutc: Default::default(),
+        jumps: crate::jumps(),
     };
     let f = d.explore(im, a, &[]);
     let mut fmt = NasmFormatter::new();
@@ -115,5 +118,41 @@ pub fn xrefs(im: &Image, d: &Disco, out: &str) {
     let mut w = std::io::BufWriter::new(std::fs::File::create(format!("{}.funcs", out)).unwrap());
     for f in d.funcs.values() {
         writeln!(w, "{:08x} {}", f.start, f.ninsn).unwrap();
+    }
+}
+
+pub fn vmclass(im: &Image, fs: &[u32]) {
+    use iced_x86::*;
+    for &f in fs {
+        let mut seen = std::collections::BTreeSet::new();
+        let mut work = vec![f];
+        let (mut ijmp, mut bad, mut vcalls, mut calls, mut rets, mut vmins, mut n) = (vec![], vec![], vec![], vec![], vec![], 0, 0);
+        while let Some(b) = work.pop() {
+            let mut ip = b;
+            loop {
+                if !im.valid(ip) || !seen.insert(ip) {
+                    break;
+                }
+                let i = Decoder::with_ip(32, im.slice(ip), ip as u64, 0).decode();
+                if i.is_invalid() {
+                    bad.push(ip);
+                    break;
+                }
+                n += 1;
+                if ip > 0x4354000 { vmins += 1; }
+                let next = i.next_ip32();
+                match i.flow_control() {
+                    FlowControl::UnconditionalBranch => { work.push(i.near_branch32()); break; }
+                    FlowControl::ConditionalBranch => work.push(i.near_branch32()),
+                    FlowControl::Call => { let t = i.near_branch32(); if t > 0x4354000 { vcalls.push((ip, t)); break; } calls.push(t); }
+                    FlowControl::IndirectBranch => { ijmp.push(ip); break; }
+                    FlowControl::Return => { rets.push(ip); break; }
+                    FlowControl::Exception | FlowControl::Interrupt => { break; }
+                    _ => {}
+                }
+                ip = next;
+            }
+        }
+        println!("{:x} insns {} in vmp {} calls {} ijmp {:x?} bad {:x?} vmcalls {:x?} rets {:x?}", f, n, vmins, calls.len(), ijmp, bad, vcalls, rets);
     }
 }

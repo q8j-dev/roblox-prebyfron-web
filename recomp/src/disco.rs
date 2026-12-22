@@ -52,11 +52,60 @@ pub struct Disco {
     pub noret: HashSet<u32>,
     pub tabset: HashSet<u32>,
     pub reject: HashSet<u32>,
+    pub vmp: (u32, u32),
+    pub jumps: HashMap<u32, u32>,
+    pub mutc: std::sync::RwLock<HashMap<u32, bool>>,
 }
 
 impl Disco {
     pub fn in_code(&self, a: u32) -> bool {
         (a >= self.text.0 && a < self.text.1) || (a >= self.fixed.0 && a < self.fixed.1)
+    }
+
+    pub fn in_vmp(&self, a: u32) -> bool {
+        a >= self.vmp.0 && a < self.vmp.1
+    }
+
+    pub fn mutated(&self, im: &Image, t: u32) -> bool {
+        if !self.in_vmp(t) {
+            return false;
+        }
+        if let Some(v) = self.mutc.read().unwrap().get(&t) {
+            return *v;
+        }
+        let mut seen: HashSet<u32> = HashSet::new();
+        let mut work = vec![t];
+        let mut ok = true;
+        'o: while let Some(b) = work.pop() {
+            let mut ip = b;
+            while self.in_vmp(ip) && seen.insert(ip) {
+                let i = Decoder::with_ip(32, im.slice(ip), ip as u64, DecoderOptions::NONE).decode();
+                if i.is_invalid() || never_runs(&i) {
+                    ok = false;
+                    break 'o;
+                }
+                match i.flow_control() {
+                    FlowControl::UnconditionalBranch => {
+                        work.push(i.near_branch32());
+                        break;
+                    }
+                    FlowControl::ConditionalBranch => work.push(i.near_branch32()),
+                    FlowControl::Call if self.in_vmp(i.near_branch32()) => {
+                        ok = false;
+                        break 'o;
+                    }
+                    FlowControl::IndirectBranch => {
+                        ok = false;
+                        break 'o;
+                    }
+                    FlowControl::Return => break,
+                    _ => {}
+                }
+                ip = i.next_ip32();
+            }
+        }
+        self.mutc.write().unwrap().insert(t, ok);
+        ok
     }
 
     pub fn find_funcinfo(&mut self, im: &Image) {
@@ -171,7 +220,7 @@ impl Disco {
                     ends.insert(ip);
                     break;
                 }
-                if !self.in_code(ip) {
+                if !self.in_code(ip) && !self.in_vmp(ip) {
                     ends.insert(ip);
                     break;
                 }
@@ -204,13 +253,18 @@ impl Disco {
                 let mut go = |t: u32, out: &mut Func, work: &mut Vec<u32>, leaders: &mut BTreeSet<u32>| {
                     if t != f && !entries.contains(&t) && self.starts.contains(&t) {
                         out.tails.push(t);
-                    } else if self.in_code(t) {
+                    } else if self.in_code(t) || self.mutated(im, t) {
                         leaders.insert(t);
                         work.push(t);
                     } else {
                         out.vm.push(t);
                     }
                 };
+                if let Some(&t) = self.jumps.get(&ip) {
+                    go(t, &mut out, &mut work, &mut leaders);
+                    ends.insert(next);
+                    break;
+                }
                 match insn.flow_control() {
                     FlowControl::Next => {}
                     FlowControl::UnconditionalBranch => {

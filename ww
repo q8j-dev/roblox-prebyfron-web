@@ -1,0 +1,4 @@
+#!/bin/sh
+cd "$(dirname "$0")"
+T=${T:-40} ./w | tail -1 | cut -c1-${W:-500}
+grep -aE "^(indirect|VM entry|TRAP|unknown|untrans|bad jump|exception)|RuntimeError|uncaught" build/run.log | head -5 | cut -c1-300

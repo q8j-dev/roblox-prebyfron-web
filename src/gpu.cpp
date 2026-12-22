@@ -96,7 +96,7 @@ void gpu_start(void) {
   }
   MAIN_THREAD_ASYNC_EM_ASM({
     const c = Module.canvas.transferControlToOffscreen();
-    PThread.pthreads[$0].worker.postMessage({ surface: c }, [c]);
+    PThread.pthreads[$0].postMessage({ surface: c }, [c]);
   }, owner);
   real = gw_start(&gpu_info) == 1;
 }

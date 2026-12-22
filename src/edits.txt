@@ -49,3 +49,5 @@ be5233-be524e goto Lbe5274;
 bfce16-bfce1c gfx_shader_free(ecx);
 bfcf83-bfcf89 gfx_shader_free(ecx);
 bf5fe1-bf5fe7 gfx_fetched_free(esi);
+5c163ff-5c16406 goto L5c164e7;
+7d64bd-7d64c4 goto L7d650c;

@@ -5,3 +5,6 @@ target/
 gen/
 *.o
 .DS_Store
+.ninja_log
+.ninja_deps
+build.ninja

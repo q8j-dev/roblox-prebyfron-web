@@ -88,3 +88,32 @@ pub fn dis(im: &Image, a: u32) {
         }
     }
 }
+
+pub fn xrefs(im: &Image, d: &Disco, out: &str) {
+    use std::io::Write;
+    let mut v: Vec<(u32, u32, u32, char)> = vec![];
+    for f in d.funcs.values() {
+        for b in &f.blocks {
+            for i in crate::ana::decode_block(im, b) {
+                if i.is_call_near() || (i.is_jmp_short_or_near() && !f.blocks.iter().any(|b| b.start == i.near_branch32())) {
+                    v.push((i.near_branch32(), f.start, i.ip32(), 'c'));
+                    continue;
+                }
+                for o in 1..i.len() as u32 {
+                    if o + 4 <= i.len() as u32 && im.is_reloc(i.ip32() + o) {
+                        v.push((im.u32(i.ip32() + o), f.start, i.ip32(), 'r'));
+                    }
+                }
+            }
+        }
+    }
+    v.sort();
+    let mut w = std::io::BufWriter::new(std::fs::File::create(out).unwrap());
+    for (t, f, a, k) in v {
+        writeln!(w, "{:08x} {:08x} {:08x} {}", t, f, a, k).unwrap();
+    }
+    let mut w = std::io::BufWriter::new(std::fs::File::create(format!("{}.funcs", out)).unwrap());
+    for f in d.funcs.values() {
+        writeln!(w, "{:08x} {}", f.start, f.ninsn).unwrap();
+    }
+}

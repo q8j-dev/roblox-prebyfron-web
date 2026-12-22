@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+import sys,re,bisect,os
+fs=sorted(x for x in os.listdir('gen') if x.startswith('t_')); ks=[int(x[2:-2],16) for x in fs]
+def ins(lab,fmt,args,fn=None):
+    a=int(fn or lab,16); i=bisect.bisect_right(ks,a)-1; p='gen/'+fs[i]; s=open(p).read()
+    m='L%s:;'%lab
+    assert m in s,lab
+    s=s.replace(m,m+'web_log("%s "%s);'%(lab,'"'+fmt+'\\n",'+args if args else '"'+fmt+'"'),1).replace('\\n','',0)
+    if 'void web_log(const char*,...);' not in s: s='void web_log(const char*,...);\n'+s
+    open(p,'w').write(s)
+for x in sys.argv[1:]:
+    p=x.split('|'); ins(p[0],p[1],p[2],p[3] if len(p)>3 else None)
+os.system('ninja -j4 all > build/ninja.log 2>&1 || grep error build/ninja.log')
+os.system('perl -e "alarm 40; exec @ARGV" ./run > build/run.log 2>&1; grep -v "^ *at " build/run.log | tail -40 | cut -c1-600')

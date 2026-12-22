@@ -1,4 +1,4 @@
-#include "web.h"
+#include "vfs.h"
 #include <emscripten.h>
 #include <emscripten/threading.h>
 #include <emscripten/threading_primitives.h>
@@ -355,6 +355,10 @@ static void unref(Obj *o) {
   }
 }
 u32 handle_close(u32 h) {
+  if (vfs_is(h)) {
+    vfs_close(h);
+    return 1;
+  }
   if (!isobj(h)) return 1;
   unref(OBJ(h));
   return 1;

@@ -120,7 +120,7 @@ impl Disco {
             while a + 4 <= s.end {
                 let v = im.u32(a);
                 if self.in_code(v) {
-                    if !self.reject.contains(&v) && plausible(im, v, self.text.0) {
+                    if !self.reject.contains(&v) && plausible(im, v, self.text.0, a, self.text) {
                         self.starts.insert(v);
                         self.taken.insert(v);
                         n += 1;
@@ -315,12 +315,12 @@ pub fn has_imm32(i: &Instruction) -> bool {
     (0..i.op_count()).any(|k| matches!(i.op_kind(k), OpKind::Immediate32 | OpKind::Immediate32to64))
 }
 
-pub fn plausible(im: &Image, v: u32, lo: u32) -> bool {
+pub fn plausible(im: &Image, v: u32, lo: u32, at: u32, text: (u32, u32)) -> bool {
     if v == lo {
         return true;
     }
     let p = im.u8(v - 1);
-    let ok = (v % 16 == 0 && v & 0xff00 != 0)
+    let ok = (v % 16 == 0 && (v & 0xff00 != 0 || (im.u8(v) == 0x55 && im.u8(v + 1) == 0x8b && im.u8(v + 2) == 0xec) || [at - 4, at + 4].iter().any(|&q| { let w = im.u32(q); w >= text.0 && w < text.1 && w & 0xff00 != 0 && (w % 16 == 0 || im.u8(w - 1) == 0xcc) })))
         || p == 0xcc
         || p == 0xc3
         || p == 0x90

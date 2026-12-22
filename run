@@ -1,4 +1,5 @@
 #!/bin/sh
 cd "$(dirname "$0")"
 export CLIENT_FILES="${CLIENT_FILES:-$PWD/../files}"
-exec node --stack-size=4000 build/node/client.js "$@"
+export CLIENT_IMAGE="$PWD/build/client.bin" CLIENT_INDEX="$PWD/build/index.txt"
+exec node --stack-size=4000 build/out/client.js "$@"

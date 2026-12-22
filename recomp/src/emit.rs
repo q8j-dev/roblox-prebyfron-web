@@ -555,7 +555,8 @@ impl<'a> G<'a> {
         let j = &e.infos[&t];
         self.setin(j.inn & !(ECX | EDX | ESP));
         self.o.refs.insert(t);
-        write!(self.o.text, "g_esp=esp;eax=f_{:x}(ecx,edx);", t).unwrap();
+        let asg = if j.modr & EAX != 0 || e.cx.prolog.contains(&t) { "eax=" } else { "" };
+        write!(self.o.text, "g_esp=esp;{}f_{:x}(ecx,edx);", asg, t).unwrap();
         let sp = match j.pops {
             Some(p) => format!("esp+={};", 4 + p),
             None => "esp=g_esp;".to_string(),

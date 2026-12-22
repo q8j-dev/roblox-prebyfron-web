@@ -170,7 +170,16 @@ pub fn decode_block(im: &Image, b: &Block) -> Vec<Instruction> {
     let mut v = vec![];
     let mut dec = Decoder::with_ip(32, &im.slice(b.start)[..(b.end - b.start) as usize], b.start as u64, 0);
     while dec.can_decode() {
-        v.push(dec.decode());
+        let i = dec.decode();
+        if i.mnemonic() == Mnemonic::Mov && i.op0_kind() == OpKind::Register && i.op1_kind() == OpKind::Register && i.op0_register() == i.op1_register() {
+            let mut n = Instruction::with(Code::Nopd);
+            n.set_ip32(i.ip32());
+            n.set_len(i.len());
+            n.set_next_ip32(i.next_ip32());
+            v.push(n);
+            continue;
+        }
+        v.push(i);
     }
     v
 }

@@ -32,9 +32,16 @@ void rt_backtrace(void) {
   web_log("guest stack: %s", k ? line : "");
 }
 
+EM_JS(void, web_stack, (void), {
+  const k = Error.stackTraceLimit;
+  Error.stackTraceLimit = 200;
+  const s = new Error().stack.split('at ').slice(1).map((l) => l.split(' ')[0].split('.').pop()).filter((n) => n && !/^(web_stack|rt_|die)/.test(n));
+  Error.stackTraceLimit = k;
+  err('stack: ' + s.join(' < '));
+});
 static _Noreturn void die(void) {
   rt_backtrace();
-  EM_ASM({ console.error(new Error('trap').stack); });
+  web_stack();
   emscripten_force_exit(3);
   __builtin_trap();
 }

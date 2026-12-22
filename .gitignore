@@ -8,3 +8,4 @@ gen/
 .ninja_log
 .ninja_deps
 build.ninja
+server/keys/

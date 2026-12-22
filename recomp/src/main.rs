@@ -8,6 +8,31 @@ use image::*;
 use rayon::prelude::*;
 use std::collections::*;
 
+fn hard_tables(im: &Image, d: &Disco) -> Vec<u32> {
+    let mut o: Vec<u32> = (0x28B6B34u32..0x28C7200).step_by(4).map(|a| im.u32(a)).filter(|&v| d.in_code(v)).collect();
+    let s = im.section(".rdata");
+    let mut a = s.start;
+    while a + 8 < s.end {
+        let c = im.u32(a);
+        a += 4;
+        if c < s.start || c > s.end - 20 || im.u32(c) != 0 || !d.in_code(im.u32(a)) {
+            continue;
+        }
+        let t = im.u32(c + 12);
+        if t < BASE + 0x1000 || t > BASE + 0x5800000 || im.slice(t + 8)[..3] != *b".?A" {
+            continue;
+        }
+        while a < s.end && d.in_code(im.u32(a)) {
+            let v = im.u32(a);
+            if v % 16 == 0 || matches!(im.u8(v - 1), 0xcc | 0xc3) {
+                o.push(v);
+            }
+            a += 4;
+        }
+    }
+    o
+}
+
 pub fn discover(im: &Image, d: &mut Disco) {
     d.starts.clear();
     d.taken.clear();
@@ -32,7 +57,7 @@ pub fn discover(im: &Image, d: &mut Disco) {
     }
     let c = d.data_candidates(im);
     println!("funcinfo {} tries {} catches {} data candidates {:?}", d.finfo.len(), nt, d.catches.len(), c);
-    for a in [im.entry, 0x269d519, 0x2f2f450, 0x269d5a9] {
+    for a in [im.entry, 0x269d519, 0x2f2f450, 0x269d5a9].into_iter().chain(hard_tables(im, d).into_iter()) {
         d.starts.insert(a);
         d.taken.insert(a);
     }
@@ -114,6 +139,7 @@ pub fn learn(im: &Image, d: &mut Disco) -> bool {
             hard.extend(t.3.iter().map(|c| c.3));
         }
     }
+    hard.extend(hard_tables(im, d));
     let mut rej: HashSet<u32> = falls.into_iter().filter(|x| !hard.contains(x)).collect();
     let mut interior = vec![0u64; im.mem.len() / 64 + 1];
     for f in d.funcs.values() {
@@ -256,6 +282,9 @@ fn main() {
     if a.get(2).map(|x| x == "gen").unwrap_or(false) {
         generate(&im, &d, &cx, &inf, &a[3], &a[4]);
     }
+    if a.get(2).map(|x| x == "xrefs").unwrap_or(false) {
+        stats::xrefs(&im, &d, &a[3]);
+    }
     if a.get(2).map(|x| x == "stats").unwrap_or(false) {
         stats::histogram(&im, &d);
     }
@@ -278,6 +307,8 @@ pub fn analyze<'a>(im: &'a Image, d: &'a Disco) -> (ana::Ctx<'a>, HashMap<u32, a
             cx.epilog.insert(f.start);
         }
     }
+    let more: Vec<u32> = d.funcs.values().filter(|f| f.ninsn < 8 && f.blocks.len() == 1 && f.tails.iter().any(|t| cx.epilog.contains(t))).map(|f| f.start).collect();
+    cx.epilog.extend(more);
     println!("prolog {:x?} epilog {:x?}", cx.prolog, cx.epilog);
     for a in cx.prolog.iter().chain(cx.epilog.iter()).cloned().collect::<Vec<_>>() {
         cx.pops.insert(a, None);

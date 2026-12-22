@@ -1687,9 +1687,14 @@ pub fn emit(e: &Emitter, f: &Func) -> Out {
             back(&mut nd, &code[b][j], stat[b][j]);
             lives[j] = canon(lv);
             let (u, d) = use_def(&mut fac, &code[b][j]);
-            lv = lv & !d | u;
             if code[b][j].mnemonic() == Mnemonic::Call {
-                lv &= !ext(EAX | EDX);
+                let inn = match e.infos.get(&code[b][j].near_branch32()) {
+                    Some(c) if code[b][j].is_call_near() => c.inn,
+                    _ => ECX | EDX,
+                };
+                lv = lv & !d & !ext(EAX | EDX) | u | ext(inn & (ECX | EDX));
+            } else {
+                lv = lv & !d | u;
             }
         }
         for j in 0..k {

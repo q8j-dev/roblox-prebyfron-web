@@ -35,10 +35,7 @@ static void run_late(void) {
   std::vector<std::pair<int, void *>> gone;
   pthread_mutex_lock(&late_lock);
   gone.swap(late_free);
-  for (u32 t : late_make) {
-    if (M32(t, 0) != 0x37c3fbc) web_log("late texture %x vtable %x\n", t, M32(t, 0));
-    commit_memory(t);
-  }
+  for (u32 t : late_make) commit_memory(t);
   late_make.clear();
   late = 0;
   pthread_mutex_unlock(&late_lock);

@@ -9,17 +9,24 @@ A static x86 to C recompile of the unpacked Windows client, changed into a web c
 3. WebGPU. Done, seen in headless Chrome. `tools/frame.mjs` counted 61 engine frames in one second with 18 draws and 13,389 vertices per frame, and read back the presented texture with 628 colours.
 4. Join. Done, seen in Chrome and node: RakNet handshake, schema, services, local player, spawn request, pings.
 5. Baseplate. Done, seen in Chrome: the studded baseplate from the server is in the read-back texture.
-6. Character. Partly done. The R6 character spawns, falls, stands and renders with its face, name tag and shadow. Camera, control scripts, animation and input are not done, so it cannot walk yet.
+6. Character. Done, seen in headless Chrome with real key and mouse events. `./c` logged the position every half second: W and D moved the character at 16 studs a second, space jumped and landed, right drag turned the camera and the wheel zoomed it out. The camera kept its distance the whole time. Idle, walk, jump and fall animations play. The character respawns 5 seconds after death or after falling out of the world.
 
-`src/subst.txt` is deleted (195 entries to 0). See "Windows calls" below.
+Not started, for the owner to choose from:
 
-Next: run PlayerScripts and the Animate script, then input, camera and walking.
+- The in-game menu, player list and chat do not appear. The loading screen script runs.
+- Audio output.
+- More than one player. Players who are in the game at the same time do not see each other.
+- App policy, thumbnail and economy answers. The server returns 404 for them and the client carries on.
+- The 1,328 Windows calls left in code that has not run.
 
 ## Build and run
 
 - `./mk` regenerates the C and builds. `./ww` builds, runs in node and prints where it stopped. `./lg [c] N` prints the last lines of the node or Chrome log.
 - `./srv` restarts the server on 127.0.0.1:8574. `args` holds the launch arguments. The website launches the client with `--app -t TICKET -j URL`. With `--play` instead of `--app` this build ignores the ticket and opens the home page.
 - `node tools/chrome.mjs http://127.0.0.1:8574/ SECONDS shot.png > build/chrome.log` runs headless Chrome.
+- `./c` restarts the server, plays `test/walk.mjs` in headless Chrome and prints what the character did. The pictures are `build/walk0.png` to `walk4.png`. `./j` does a timed run in node and prints warnings and errors.
+- `WATCH=NAME ./srv` also sends `test/NAME.lua` as a player script: `watch` logs positions and input, `fall` drops the character off the edge, `reset` kills it. Use `warn` in these scripts. This build does not log `print`.
+- `./run test` runs 13 checks of the crypto and memory functions.
 - `(cd recomp && cargo build --release --offline)` rebuilds the recompiler.
 - `./rc dis ADDR` disassembles, `./rc xrefs build/xrefs.txt` refreshes the cross references, `./rc vmclass ADDR` says if a function has real VM entries, `./rc vm ADDR STEPS` traces protected code offline. `./q` searches: `d` disassembly, `c` generated C, `x` references, `s` string, `v` vtable, `mem` bytes.
 - `./dbg 'LABEL|fmt|args'` adds log lines to generated code and runs it.
@@ -30,7 +37,6 @@ Next: run PlayerScripts and the Animate script, then input, camera and walking.
 - `HAND(addr)` in `src/` replaces a whole client function.
 - `src/edits.txt` replaces ranges inside a function: `START-END C code`. The code may use registers, `M8/M16/M32(base, off)` and `goto Ladr;`. The recompiler follows those jumps.
 - `src/sites.txt` has the same format as `edits.txt` but `tools/rewrite.py` writes it. Never edit it by hand.
-- `src/patch.txt` holds byte patches applied before translation. It is empty.
 
 ### Windows calls
 
@@ -47,6 +53,8 @@ The first builds mapped Windows imports to our functions with a list, `src/subst
 - A replaced function must keep ebx, ebp, esi and edi. `rt_call` and `rt_callf` save them.
 - A function called from `edits.txt` sees an old `g_esp`. It must not call client code through `rt_callf`.
 - Memory that the client frees must come from its allocator `1cc1510`, which writes a tag in the last byte.
+- A `goto` at the end of an edit needs a `;` before it, or the recompiler does not find the target.
+- The recompiler once dropped the high half of 64-bit results that went straight into another call. Scripts then read PlaceId and UserId as garbage. The rule is in `emit.rs`: a call uses the registers that its callee reads.
 - Write `edx` with `SGV`, never `g_edx =`, or the upper half of 64-bit returns is lost.
 - Part of the VMProtect code is only mutated: normal x86 with junk, spread over `.vmp0`, `.vmp1` and `.fixed`. The recompiler follows it. Function pointers in it have no relocation, so the recompiler also scans its immediates.
 - Real virtual code starts with `push imm; call`. A protected region ends in the native code at the byte pair `60 61` (`pusha; popa`).
@@ -114,7 +122,19 @@ Objects:
 - 10 tag: u32. 12 after the top services, 13 when the game is loaded.
 - A property index is absolute in the class and must rise.
 - Types: 2 and 8 string, 7 enum varint, 9 bool, a zigzag, b f32, c f64, 12 u16, 13 three floats, 14 three bytes, 15 two floats, 16 three floats, 1b CFrame (position, then 0 and a 6-byte quaternion, or an orientation id), 1c ref, 21 link, 22 varint, 2c zigzag 64, 2f 16-byte hash of a shared string, 31 name (length byte, 7f for a long name, 80 and up for a dictionary index). A link is a plain string in join data. In items it starts with `prefix index * 2`, index 0 is the empty prefix.
+- Shared strings, only for type 2f. After the second ff, for each hash this connection has not had: `16-byte hash, u8 0, varint length, data`. The hash is BLAKE2b with a 16-byte digest. Sending a known hash again is an error.
+- The server sets `Player.Character` right after the model and before its parts. Otherwise the Animate script never starts.
+- When the character dies the client deletes its Motor6Ds. When it falls below the world the client sends `NetworkOwnerChanged` with the server's id. The server respawns the character on either.
 - The client contains the server classes too. Server 37ed0a8, ServerReplicator 37e49b4, its join order eae790, writers e73200 (93), e71dd0 (81), e73330 (97).
+
+## Scripts
+
+- The client has no Luau compiler. The loader 75a7d0 takes bytecode version 3 only, with opcodes multiplied by 227. `server/luau.mjs` runs the installed `luau-compile` and converts its version 14 output.
+- Stored form of a script: `RSB1`, u32 0, bytecode. The key is xxh32 of that with seed 42. Byte i is xored with `key[i & 3] + i * 41`.
+- Roblox keeps `game`, `workspace`, `script` and a few other globals live. `luau-compile` reads `workspace.CurrentCamera` once at load, so `compile` puts an assignment that never runs in front of the source to stop that.
+- `server/scripts.mjs` reads the camera, control and character sound scripts from the installed Roblox Studio at `/Applications/RobloxStudio.app` when the server starts. They are newer than the client. `UserInputService.PreferredInput` does not exist here and is replaced with keyboard and mouse. Two sound names are changed to files this build has. Without Studio or `luau-compile` the server starts, says so, and the character cannot be controlled.
+- The Animate script is the client's own, from `content/avatar/scripts/humanoidAnimate.rbxm`.
+- The original animations are not on disk. `server/animations.mjs` holds keyframes made for this project under the original ids: idle, look around, walk, jump, fall, climb, sit and hold tool. Tool swings and emotes have none.
 
 ## Addresses
 
@@ -138,10 +158,9 @@ Anti-tamper and anti-cheat:
 - The anti-tamper TLS callback 72f450 is not called. The WinMain tamper tables are skipped.
 - The anti-cheat object is not installed. The code hash object is removed.
 - VMProtect debugger checks are removed in 7d87e0 (5c163ff) and 7d5fb0 (7d64bd). The real work after the check in 7d87e0 is written again in `edits.txt`: it stores two encoded pointers at +324, creates the script time monitor at +468 and fills +408. In 7d5fb0 the part after the check asks the anti-cheat (bc6c40) and moves the Lua state pointers at +f4 and +18c by 8, so it is dropped.
-- Caller whitelists are removed in ab28d0, ab1f40, 7c3950 and the parent setter 188fbb0. 7c57f0 has one too and is still in place.
+- Caller whitelists are removed in ab28d0, ab1f40, 7c3950, the script function `spawn` 7c57f0 and the parent setter 188fbb0.
 - 18a5ac0 is rewritten by hand in `src/protected.c`. It looks a name up. With dl = 1 it first turns the name into 30 hidden characters: name[i % length] plus 1e for i = 0, plus de + i for odd i, plus 9e + i for even i.
 - Real VM entries not rewritten yet stop with `VM entry X from function Y`.
-
 - Jobs not started: BadAppCheckerJob, MemoryCheckerJob, MemoryCheckerCheckerJob, CsrJob, ClientVisualEffectJob (e8d95c). The debugger check threads at 5c18d6b and 5c17ddb are skipped.
 - Ping and pong (ee9d40, fbd770) are rewritten. They report 0 for the anti-cheat hash and never send its six extra words.
 - 1e2f8f0 returns an empty hardware id. 762310 returns 0. bc4020 returns a random number for the memory statistics session.
@@ -162,6 +181,7 @@ Server shortcuts:
 
 - The join script is sent inline in the join answer, so the client's signature check only runs for `joinScriptUrl` and teleports.
 - The server ignores physics packets and most items. It never checks movement.
+- The server sends one flag, `FFlagLuaAppUseUIBloxColorPalettes1`. The loading screen script fails without it. All other flags have their built-in defaults.
 
 HTTP:
 
@@ -173,7 +193,3 @@ Input, audio, display:
 - Clipboard, touch, IME and custom cursors are missing. The gamepad thread returns at once. The Oculus probe reports no headset.
 - There is no audio output. The device change watcher is off.
 - WebGPU backend: points are always 1 px, there is no wireframe fill, no border sampler, RGB5A1 is expanded, and debug markers, GPU timers and VR are dropped.
-
-Temporary, remove before the end:
-
-- "no folder for" log, late texture vtable log, thread wait watchdog.

@@ -8,7 +8,7 @@ const signed = (o) => {
   return { status: 200, type: 'text/plain', body: `--rbxsig4%${crypto.sign('sha1', Buffer.from(t), key).toString('base64')}%${t}` };
 };
 const json = (o, status = 200) => ({ status, body: JSON.stringify(o) });
-const flags = { FLogDataModelPatchConfigurer: '7', FLogDataModelPatchAnalytics: '7', FFlagLuaAppUseUIBloxColorPalettes1: 'true' };
+const flags = { FFlagLuaAppUseUIBloxColorPalettes1: 'true' };
 const user = { id: 1, name: 'Player', displayName: 'Player' };
 const place = { placeId: 1, universeId: 1, gameId: '00000000-0000-0000-0000-000000000001' };
 const session = JSON.stringify({ SessionId: crypto.randomUUID(), GameId: place.gameId, PlaceId: place.placeId, ClientIpAddress: '127.0.0.1', PlatformTypeId: 5, SessionStarted: new Date().toISOString(), BrowserTrackerId: 1, PartyId: null, Age: 18, Latitude: 0, Longitude: 0, CountryId: 1, LanguageId: 1 });

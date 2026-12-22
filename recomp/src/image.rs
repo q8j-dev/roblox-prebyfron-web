@@ -42,13 +42,6 @@ impl Image {
         let mut im = Image { mem, sections, entry, reloc: vec![0; size / 64 + 1], imports: BTreeMap::new() };
         im.load_relocs();
         im.load_imports();
-        for l in std::fs::read_to_string("src/patch.txt").unwrap_or_default().lines() {
-            let mut w = l.split_whitespace();
-            let a = u32::from_str_radix(w.next().unwrap(), 16).unwrap();
-            for (i, b) in w.enumerate() {
-                im.mem[(a - BASE) as usize + i] = u8::from_str_radix(b, 16).unwrap();
-            }
-        }
         im
     }
 

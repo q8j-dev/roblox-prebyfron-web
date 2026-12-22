@@ -250,7 +250,6 @@ class Connection {
     }
     if (d[0] === 0x90) this.welcome();
     else if (d[0] === 0x83) for (const i of items(d)) this.item(i);
-    if (d[0] !== 0x83 && d[0] !== 0x85) console.log(`in ${d.length} ${d.toString('hex').slice(0, 600)}`);
   }
   item(i) {
     if (i.kind === 'ping') return this.write(world.data(pong(i.time)));
@@ -265,7 +264,6 @@ class Connection {
       return this.died();
     }
     if (i.name === 'NetworkOwnerChanged' && target && i.args[0] !== world.guest) return this.died();
-    if (i.name !== 'SimulationRadiusChanged') console.log(JSON.stringify(i, (_, v) => (typeof v === 'bigint' ? Number(v) : v)));
   }
   died() {
     this.waiting ||= setTimeout(() => {
@@ -302,7 +300,6 @@ class Connection {
     const p = open(k.in, m.subarray(0, head), m.subarray(head, head + size + 28));
     const mtu = p.readUInt16BE(16);
     const mode = p[18] & 1 || 2;
-    console.log(`request ${JSON.stringify({ caps: p.readBigUInt64BE(0).toString(16), guid: p.toString('hex', 8, 16), mtu, mode: p[18] })}`);
     const own = crypto.generateKeyPairSync('x25519');
     const ownPub = raw(own.publicKey);
     this.keys = session(own.privateKey, ownPub, client);

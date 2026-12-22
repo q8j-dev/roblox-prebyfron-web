@@ -43,10 +43,30 @@ const address = (ip, port) => {
   return b;
 };
 
+const ranges = (p, at) => {
+  const out = [];
+  let n = p.readUInt16BE(at);
+  for (at += 2; n--; ) {
+    const one = p[at];
+    const a = p.readUIntLE(at + 1, 3);
+    out.push([a, one ? a : p.readUIntLE(at + 4, 3)]);
+    at += one ? 4 : 7;
+  }
+  return out;
+};
+
 class Connection {
   constructor(send, port) {
     this.sendRaw = send;
     this.port = port;
+    this.pending = new Map();
+    this.seen = new Set();
+    this.splits = new Map();
+    this.inOrder = [];
+    this.outOrder = [];
+    this.number = 0;
+    this.reliable = 0;
+    this.splitId = 0;
   }
   message(m) {
     if (m[0] === 0x7b && m.subarray(1, 17).equals(magic)) {
@@ -82,7 +102,139 @@ class Connection {
     this.sendRaw(Buffer.concat([c.update(p), c.final(), low, c.getAuthTag()]));
   }
   datagram(p) {
-    console.log(`in ${p.length} ${p.toString('hex')}`);
+    if (p[0] & 0x40) {
+      for (const [a, b] of ranges(p, 1)) for (let n = a; n <= b; n++) this.pending.delete(n);
+      return;
+    }
+    if (p[0] & 0x20) {
+      for (const [a, b] of ranges(p, 1)) for (let n = a; n <= b; n++) this.resend(n);
+      return;
+    }
+    const number = p.readUIntLE(1, 3);
+    const ack = Buffer.alloc(7);
+    ack[0] = 0xc0;
+    ack[2] = 1;
+    ack[3] = 1;
+    ack.writeUIntLE(number, 4, 3);
+    this.send(ack);
+    for (let at = 4; at < p.length; ) at = this.unpack(p, at);
+  }
+  unpack(p, at) {
+    const flags = p[at];
+    const kind = flags >> 5;
+    const bits = p.readUInt16BE(at + 1);
+    at += 3;
+    const m = { kind };
+    if (kind >= 2 && kind <= 4) {
+      m.reliable = p.readUIntLE(at, 3);
+      at += 3;
+    }
+    if (kind === 1 || kind === 4) {
+      m.sequence = p.readUIntLE(at, 3);
+      at += 3;
+    }
+    if (kind === 1 || kind === 3 || kind === 4 || kind === 7) {
+      m.order = p.readUIntLE(at, 3);
+      m.channel = p[at + 3];
+      at += 4;
+    }
+    if (flags & 16) {
+      m.split = { count: p.readUInt32BE(at), id: p.readUInt16BE(at + 4), index: p.readUInt32BE(at + 6) };
+      at += 10;
+    }
+    const n = (bits + 7) >> 3;
+    m.data = p.subarray(at, at + n);
+    if (m.reliable === undefined || !this.seen.has(m.reliable)) {
+      if (m.reliable !== undefined) this.seen.add(m.reliable);
+      this.join(m);
+    }
+    return at + n;
+  }
+  join(m) {
+    if (m.split) {
+      const s = this.splits.get(m.split.id) || { parts: [], left: m.split.count };
+      this.splits.set(m.split.id, s);
+      if (!s.parts[m.split.index]) s.left--;
+      s.parts[m.split.index] = m.data;
+      if (s.left) return;
+      this.splits.delete(m.split.id);
+      m.data = Buffer.concat(s.parts);
+    }
+    if (m.kind !== 3) return this.handle(m.data);
+    const c = (this.inOrder[m.channel] ||= { next: 0, held: new Map() });
+    c.held.set(m.order, m.data);
+    for (let d; (d = c.held.get(c.next)); ) {
+      c.held.delete(c.next++);
+      this.handle(d);
+    }
+  }
+  write(data, kind = 3, channel = 0) {
+    const limit = this.mtu - 100;
+    const count = Math.ceil(data.length / limit) || 1;
+    const order = kind === 3 ? (this.outOrder[channel] = (this.outOrder[channel] ?? -1) + 1) : 0;
+    const id = count > 1 ? this.splitId++ & 0xffff : 0;
+    for (let i = 0; i < count; i++) {
+      const part = data.subarray(i * limit, (i + 1) * limit);
+      const h = Buffer.alloc(24);
+      let at = 3;
+      h[0] = (kind << 5) | (count > 1 ? 16 : 0);
+      h.writeUInt16BE(part.length * 8, 1);
+      if (kind >= 2) {
+        h.writeUIntLE(this.reliable++, at, 3);
+        at += 3;
+      }
+      if (kind === 3) {
+        h.writeUIntLE(order, at, 3);
+        h[at + 3] = channel;
+        at += 4;
+      }
+      if (count > 1) {
+        h.writeUInt32BE(count, at);
+        h.writeUInt16BE(id, at + 4);
+        h.writeUInt32BE(i, at + 6);
+        at += 10;
+      }
+      this.packet(Buffer.concat([h.subarray(0, at), part]), kind >= 2);
+    }
+  }
+  packet(body, keep) {
+    const n = this.number++;
+    const h = Buffer.alloc(4);
+    h[0] = 0x84;
+    h.writeUIntLE(n, 1, 3);
+    if (keep) this.pending.set(n, { body, at: Date.now() });
+    this.send(Buffer.concat([h, body]));
+  }
+  resend(n) {
+    const p = this.pending.get(n);
+    if (!p) return;
+    this.pending.delete(n);
+    this.packet(p.body, true);
+  }
+  tick() {
+    const now = Date.now();
+    for (const [n, p] of this.pending) if (now - p.at > 1500) this.resend(n);
+  }
+  handle(d) {
+    const now = BigInt(Math.round(performance.now()));
+    if (d[0] === 0x09) {
+      const b = Buffer.alloc(24);
+      d.copy(b, 0, 9, 17);
+      b.writeBigUInt64BE(now, 8);
+      const inner = [];
+      for (let i = 0; i < 10; i++) inner.push(address(i ? '255.255.255.255' : '127.0.0.1', i ? 0 : 53640));
+      this.write(Buffer.concat([Buffer.from([0x10]), address('127.0.0.1', this.port), Buffer.alloc(2), ...inner, b]));
+      return;
+    }
+    if (d[0] === 0x00) {
+      const b = Buffer.alloc(25);
+      b[0] = 3;
+      d.copy(b, 1, 1, 9);
+      b.writeBigUInt64BE(now, 9);
+      this.write(b, 0);
+      return;
+    }
+    console.log(`in ${d.length} ${d.toString('hex').slice(0, 600)}`);
   }
   request(m) {
     const head = m[18];
@@ -103,7 +255,7 @@ class Connection {
     const tail = Buffer.alloc(3);
     tail.writeUInt16BE(mtu, 0);
     tail[2] = mode;
-    const body = Buffer.concat([ownPub, p.subarray(0, 8), guid, tail, address('127.0.0.1', this.port)]);
+    const body = Buffer.concat([ownPub, Buffer.alloc(8), guid, tail, address('127.0.0.1', this.port)]);
     const ad = Buffer.concat([Buffer.from([0x7d]), magic, Buffer.from([0, 21, body.length >> 8, body.length & 255])]);
     this.sendRaw(seal(k.out, 0n, ad, body));
   }
@@ -111,6 +263,8 @@ class Connection {
 
 export function connect(peer) {
   let c;
+  const timer = setInterval(() => c?.keys && c.tick(), 500);
+  peer.close = () => clearInterval(timer);
   peer.message = (d) => {
     const from = d.subarray(0, 6);
     c ||= new Connection((b) => peer.send(Buffer.concat([from, b])), 49152);

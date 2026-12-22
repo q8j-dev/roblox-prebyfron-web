@@ -28,6 +28,7 @@ A static x86 to C recompile of the unpacked Windows client, changed into a web c
 - `node tools/chrome.mjs http://127.0.0.1:8575/ SECONDS shot.png > build/chrome.log` runs headless Chrome.
 - `./c` restarts the server, plays `test/walk.mjs` in headless Chrome and prints what the character did. The pictures are `build/walk0.png` to `walk4.png`. `./j` does a timed run in node and prints warnings and errors.
 - `WATCH=NAME ./c` also sends `test/NAME.lua` as a player script: `watch` logs positions and input, `fall` drops the character off the edge, `reset` kills it. Use `warn` in these scripts. This build does not log `print`.
+- `WATCH=run ./c test/run.mjs` logs the run animation on every frame. `WATCH=runs ./c test/runs.mjs` logs it as another player sees it.
 - `./cc TEST.mjs [N] [M]` restarts the server, runs a page test from `test/` in headless Chrome and prints errors: `chat`, `menu`, `more`, `sound`, `two` (three players), `respawn`, `home`, `invite`, `tools`. The pictures are in `build/`. `test/hands.mjs` holds the key and mouse helpers. `node tools/scripts.mjs list|show|find NAME` reads the client's packed scripts.
 - `PLACE=file.rbxlx ./srv` serves another place.
 - `./run test` runs 13 checks of the crypto and memory functions.
@@ -224,7 +225,7 @@ Server shortcuts:
 - The server does not filter chat text. It rejects blank text and text over 200 characters.
 - The server relays movement and never checks it. It ignores most items.
 - Every player who is online is a friend of every other. App messages show up when the page is opened, not live, and are gone when the server restarts.
-- The server sends four flags. All others have their built-in defaults. The loading screen script needs `FFlagLuaAppUseUIBloxColorPalettes1`, the desktop side bar needs `FFlagLuaAppSystemBar`, the chat page needs `FFlagLuaAppUseNewRoactChatReducers`, and plain picture links need `SpecialCaseSupportRbxCdnInAppDataModel2`. The last one is a dynamic C++ flag, so the answer must call it `DFFlag...`.
+- The server sends five flags. All others have their built-in defaults. The loading screen script needs `FFlagLuaAppUseUIBloxColorPalettes1`, the desktop side bar needs `FFlagLuaAppSystemBar`, the chat page needs `FFlagLuaAppUseNewRoactChatReducers`, and plain picture links need `SpecialCaseSupportRbxCdnInAppDataModel2`. That one is a dynamic C++ flag, so the answer must call it `DFFlag...`. The Animate script needs `FFlagUserNoUpdateOnLoop`: without it the hidden walk track restarts the run halfway, and the left leg never swings back.
 - The avatar page's model needs 15 meshes (7430070991 to 7430071119) that are not in `server/assets`. The avatar editor, shop and search have no data.
 - The app policy answer in `server/roblox.mjs` is written by hand. With an empty answer the home page uses its phone layout.
 

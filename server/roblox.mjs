@@ -8,7 +8,7 @@ const signed = (o) => {
   const t = '\r\n' + JSON.stringify(o);
   return { status: 200, type: 'text/plain', body: `--rbxsig4%${crypto.sign('sha1', Buffer.from(t), key).toString('base64')}%${t}` };
 };
-const flags = { FFlagLuaAppUseUIBloxColorPalettes1: 'true', FFlagLuaAppSystemBar: 'true', FFlagLuaAppUseNewRoactChatReducers: 'true', DFFlagSpecialCaseSupportRbxCdnInAppDataModel2: 'true' };
+const flags = { FFlagLuaAppUseUIBloxColorPalettes1: 'true', FFlagLuaAppSystemBar: 'true', FFlagLuaAppUseNewRoactChatReducers: 'true', DFFlagSpecialCaseSupportRbxCdnInAppDataModel2: 'true', FFlagUserNoUpdateOnLoop: 'true' };
 const desktop = {
   SystemBarPlacement: 'Left', UseWidthBasedFormFactorRule: true, UseBottomBar: true, ShouldSystemBarUsuallyBePresent: true,
   SearchBar: true, Notifications: true, FriendFinder: true, RecommendedGames: true, UseOmniRecommendation: true,

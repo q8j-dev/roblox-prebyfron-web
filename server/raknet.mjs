@@ -29,6 +29,15 @@ const open = (key, ad, body) => {
   c.setAuthTag(body.subarray(-16));
   return Buffer.concat([c.update(body.subarray(0, -28)), c.final()]);
 };
+const scramble = Buffer.from(Array.from({ length: 16 }, (_, i) => (i * 7) ^ 0xfe));
+const unscramble = (d) => {
+  const n = d.length;
+  const c = crypto.createDecipheriv('aes-128-ecb', scramble, null);
+  c.setAutoPadding(false);
+  const p = Buffer.concat([c.update(d), c.final()]);
+  for (let i = 16; i < n; i++) p[i] ^= d[i < n - 16 ? i + 16 : i % 16];
+  return p.subarray(6 + (p[5] & 15));
+};
 const start = Buffer.from('UniqueNu').readBigUInt64LE(0);
 const nonceOf = (n) => {
   const b = Buffer.from('........mbeR');
@@ -234,6 +243,7 @@ class Connection {
       this.write(b, 0);
       return;
     }
+    if (d[0] === 0x90) console.log(unscramble(d.subarray(1)).toString('latin1').replace(/[^ -~]/g, (c) => '<' + c.charCodeAt(0).toString(16) + '>'));
     console.log(`in ${d.length} ${d.toString('hex').slice(0, 600)}`);
   }
   request(m) {

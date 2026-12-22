@@ -127,7 +127,7 @@ static void address(u32 p, u32 ip, u32 port) {
 }
 
 HAND(fa9db0) {
-  static u32 info[8], sa[7];
+  static u32 info[8], sa[8];
   ENTER;
   address((u32)sa, 0, 0);
   M16((u32)sa, 2) = swap16(ecx & 0xffff);

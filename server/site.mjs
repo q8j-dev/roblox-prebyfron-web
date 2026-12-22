@@ -20,7 +20,7 @@ const image = (kind, round) => `https://tr.rbxcdn.com/${kind === 'headshot' && r
 const shown = (id, kind, round) => ({ targetId: Number(id), state: 'Completed', imageUrl: image(kind, round), version: '1' });
 const ids = (q, name) => (q.query.get(name) ?? '').split(',').filter(Boolean).map(Number);
 const list = (q, name, kind) => json({ data: ids(q, name).map((id) => shown(id, kind, q.query.get('isCircular') === 'true')) });
-const body = (q) => JSON.parse(/gzip/.test(q.headers['content-encoding'] ?? '') ? zlib.gunzipSync(q.body) : q.body.toString() || '{}');
+export const body = (q) => JSON.parse(/gzip/.test(q.headers['content-encoding'] ?? '') ? zlib.gunzipSync(q.body) : q.body.toString() || '{}');
 
 const friends = (id) => online().filter((u) => u.id !== Number(id));
 const inGame = (u) => playing().includes(u);
@@ -60,9 +60,9 @@ const avatar = {
 };
 
 export const routes = [
-  [/^contacts\./, /^\/+v1\/user\/get-tags/, () => json([])],
-  [/^voice\./, /^\/+v1\/settings/, () => json({ isVoiceEnabled: false, isUserOptIn: false, isUserEligible: false, isBanned: false, canVerifyAgeForVoice: false, isVerifiedForVoice: false, denialReason: 0, isOptInDisabled: true })],
-  [/^followings\./, /^\/+v1\/users\/\d+\/universes\/\d+\/status/, () => json({ UniverseId: place.universeId, UserId: 1, CanFollow: false, IsFollowing: false, FollowingCountByType: 0, FollowingLimitByType: 200 })],
+  [/^contacts\./, /^\/v1\/user\/get-tags/, () => json([])],
+  [/^voice\./, /^\/v1\/settings/, () => json({ isVoiceEnabled: false, isUserOptIn: false, isUserEligible: false, isBanned: false, canVerifyAgeForVoice: false, isVerifiedForVoice: false, denialReason: 0, isOptInDisabled: true })],
+  [/^followings\./, /^\/v1\/users\/\d+\/universes\/\d+\/status/, () => json({ UniverseId: place.universeId, UserId: 1, CanFollow: false, IsFollowing: false, FollowingCountByType: 0, FollowingLimitByType: 200 })],
   [/^tr\.rbxcdn\./, /^\/([\w-]+)\.png$/, (q, m) => (pictures[m[1]] ? { status: 200, type: 'image/png', body: pictures[m[1]] } : json({}, 404))],
   [/^thumbnails\./, /^\/v1\/batch/, (q) => json({
     data: body(q).map((r) => {
@@ -83,34 +83,34 @@ export const routes = [
   [/^apis\./, /^\/user-agreements\//, () => json([])],
   [/^apis\./, /^\/product-experimentation-platform\//, () => json({ projectId: 1, version: 1, publishedAt: started, userAgent: '', platformType: 'Desktop', layers: {} })],
   [/^apis\./, /^\/user-settings-api\//, () => json({})],
-  [/^avatar\./, /^\/+v[12]\/avatar-rules/, () => json(rules)],
-  [/^avatar\./, /^\/+v[12]\/(users\/\d+\/)?avatar/, () => json(avatar)],
+  [/^avatar\./, /^\/v[12]\/avatar-rules/, () => json(rules)],
+  [/^avatar\./, /^\/v[12]\/(users\/\d+\/)?avatar/, () => json(avatar)],
   [/^apis\.rbxcdn\./, /^\/games-autocomplete\//, () => json({ entries: [], cursor: '', variationId: 0 })],
-  [/^games\./, /^\/+v1\/games\/multiget-place-details/, (q) => json(q.query.getAll('placeIds').map((id) => ({
+  [/^games\./, /^\/v1\/games\/multiget-place-details/, (q) => json(q.query.getAll('placeIds').map((id) => ({
     placeId: Number(id), name: game.name, description: game.description, sourceName: game.name, sourceDescription: game.description, url: '', builder: maker.name, builderId: maker.id,
     hasVerifiedBadge: false, isPlayable: true, reasonProhibited: 'None', universeId: place.universeId, universeRootPlaceId: place.placeId, price: 0, imageToken: '',
   })))],
-  [/^games\./, /^\/+v1\/games\/multiget-playability-status/, () => json([{ playabilityStatus: 'Playable', isPlayable: true, universeId: place.universeId }])],
-  [/^games\./, /^\/+v1\/games\/votes/, () => json({ data: [{ id: place.universeId, upVotes: 0, downVotes: 0 }] })],
-  [/^games\./, /^\/+v1\/games\/\d+\/votes\/user/, () => json({ canVote: false, userVote: null, reasonForNotVoteable: 'PlayGame' })],
-  [/^games\./, /^\/+v1\/games\/\d+\/votes/, () => json({ id: place.universeId, upVotes: 0, downVotes: 0 })],
-  [/^games\./, /^\/+v[12]\/games\/\d+\/media/, () => json({ data: [{ assetTypeId: 1, assetType: 'Image', imageId: cover, videoHash: null, videoTitle: null, approved: true, altText: null }] })],
-  [/^games\./, /^\/+v1\/games\/\d+\/favorites\/count/, () => json({ favoritesCount: 0 })],
-  [/^games\./, /^\/+v1\/games\/\d+\/favorites/, () => json({ isFavorited: false })],
-  [/^games\./, /^\/+v1\/games\/\d+\/(social-links|game-passes)/, () => json({ previousPageCursor: null, nextPageCursor: null, data: [] })],
-  [/^games\./, /^\/+v1\/games\/recommendations\//, () => json({ games: [], nextPaginationKey: null })],
-  [/^games\./, /^\/+v1\/games\/sorts/, () => json({ sorts: [], timeOptions: [], genreFilters: [], gameFilters: [], pageContext: { pageId: place.gameId, isSeeAllPage: false }, gameSortStyle: null })],
-  [/^games\./, /^\/+v1\/games\/\d+\/servers/, () => json({ previousPageCursor: null, nextPageCursor: null, data: playing().length ? [{ id: place.gameId, maxPlayers: 12, playing: playing().length, playerTokens: [], players: playing().map(me), fps: 60, ping: 1 }] : [] })],
-  [/^games\./, /^\/+v1\/games/, () => json({ data: [details()] })],
-  [/^friends\./, /^\/+v1\/users\/(\d+)\/friends\/count/, (q, m) => json({ count: friends(m[1]).length })],
-  [/^friends\./, /^\/+v1\/users\/(\d+)\/friends\/statuses/, (q, m) => json({ data: ids(q, 'userIds').map((id) => ({ id, status: friends(m[1]).some((u) => u.id === id) ? 'Friends' : 'NotFriends' })) })],
-  [/^friends\./, /^\/+v1\/users\/(\d+)\/friends\/online/, (q, m) => json({ data: friends(m[1]).map((u) => ({ ...me(u), userPresence: presence(u) })) })],
-  [/^friends\./, /^\/+v1\/users\/(\d+)\/friends/, (q, m) => json({ data: friends(m[1]).map(friend) })],
-  [/^friends\./, /^\/+v1\/user\/friend-requests\/count/, () => json({ count: 0 })],
-  [/^friends\./, /^\/+v1\/my\/friends\/requests/, () => json({ previousPageCursor: null, nextPageCursor: null, data: [] })],
-  [/^api\./, /^\/users\/(\d+)\/friends/, (q, m) => json(friends(m[1]).map((u) => ({ Id: u.id, Username: u.name, AvatarUri: null, AvatarFinal: true, IsOnline: true })))],
+  [/^games\./, /^\/v1\/games\/multiget-playability-status/, () => json([{ playabilityStatus: 'Playable', isPlayable: true, universeId: place.universeId }])],
+  [/^games\./, /^\/v1\/games\/votes/, () => json({ data: [{ id: place.universeId, upVotes: 0, downVotes: 0 }] })],
+  [/^games\./, /^\/v1\/games\/\d+\/votes\/user/, () => json({ canVote: false, userVote: null, reasonForNotVoteable: 'PlayGame' })],
+  [/^games\./, /^\/v1\/games\/\d+\/votes/, () => json({ id: place.universeId, upVotes: 0, downVotes: 0 })],
+  [/^games\./, /^\/v[12]\/games\/\d+\/media/, () => json({ data: [{ assetTypeId: 1, assetType: 'Image', imageId: cover, videoHash: null, videoTitle: null, approved: true, altText: null }] })],
+  [/^games\./, /^\/v1\/games\/\d+\/favorites\/count/, () => json({ favoritesCount: 0 })],
+  [/^games\./, /^\/v1\/games\/\d+\/favorites/, () => json({ isFavorited: false })],
+  [/^games\./, /^\/v1\/games\/\d+\/(social-links|game-passes)/, () => json({ previousPageCursor: null, nextPageCursor: null, data: [] })],
+  [/^games\./, /^\/v1\/games\/recommendations\//, () => json({ games: [], nextPaginationKey: null })],
+  [/^games\./, /^\/v1\/games\/sorts/, () => json({ sorts: [], timeOptions: [], genreFilters: [], gameFilters: [], pageContext: { pageId: place.gameId, isSeeAllPage: false }, gameSortStyle: null })],
+  [/^games\./, /^\/v1\/games\/\d+\/servers/, () => json({ previousPageCursor: null, nextPageCursor: null, data: playing().length ? [{ id: place.gameId, maxPlayers: 12, playing: playing().length, playerTokens: [], players: playing().map(me), fps: 60, ping: 1 }] : [] })],
+  [/^games\./, /^\/v1\/games/, () => json({ data: [details()] })],
+  [/^friends\./, /^\/v1\/users\/(\d+)\/friends\/count/, (q, m) => json({ count: friends(m[1]).length })],
+  [/^friends\./, /^\/v1\/users\/(\d+)\/friends\/statuses/, (q, m) => json({ data: ids(q, 'userIds').map((id) => ({ id, status: friends(m[1]).some((u) => u.id === id) ? 'Friends' : 'NotFriends' })) })],
+  [/^friends\./, /^\/v1\/users\/(\d+)\/friends\/online/, (q, m) => json({ data: friends(m[1]).map((u) => ({ ...me(u), userPresence: presence(u) })) })],
+  [/^friends\./, /^\/v1\/users\/(\d+)\/friends/, (q, m) => json({ data: friends(m[1]).map(friend) })],
+  [/^friends\./, /^\/v1\/user\/friend-requests\/count/, () => json({ count: 0 })],
+  [/^friends\./, /^\/v1\/my\/friends\/requests/, () => json({ previousPageCursor: null, nextPageCursor: null, data: [] })],
+  [/^api\./, /^\/users\/(\d+)\/friends/, (q, m) => json((Number(q.query.get('page') ?? 1) > 1 ? [] : friends(m[1])).map((u) => ({ Id: u.id, Username: u.name, AvatarUri: null, AvatarFinal: true, IsOnline: true })))],
   [/^presence\./, /^\/v1\/presence\/users/, (q) => json({ userPresences: (body(q).userIds ?? []).map(known).filter(Boolean).map(presence) })],
-  [/^presence\./, /^\//, () => json({})],
+  [/^presence\./, /^\/v1\/presence\/register-app-presence/, () => json({})],
   [/^users\./, /^\/v1\/users$/, (q) => json({ data: (body(q).userIds ?? []).map(known).filter(Boolean).map(me) })],
   [/^users\./, /^\/v1\/users\/(\d+)$/, (q, m) => (known(m[1]) ? json({ ...me(known(m[1])), description: '', created: started, isBanned: false }) : json({}, 404))],
   [/^privatemessages\./, /^\/v1\/messages\/unread\/count/, () => json({ count: 0 })],

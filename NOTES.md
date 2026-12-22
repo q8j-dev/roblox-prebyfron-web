@@ -11,15 +11,14 @@ A static x86 to C recompile of the unpacked Windows client, changed into a web c
 5. Baseplate. Done, seen in Chrome: the server loads `server/places/Baseplate.rbxlx`, saved by the current Roblox Studio, with its grid, sky, lighting and spawn pad.
 6. Character. Done, seen in headless Chrome with real key and mouse events. `./c` logged the position every half second: W and D moved the character at 16 studs a second, space jumped and landed, right drag turned the camera and the wheel zoomed it out. The camera kept its distance the whole time. It is the client's R15 rig in noob colours, with the original meshes and animations. The character respawns 5 seconds after death or after falling out of the world.
 
-7. Menu, player list and chat. Done, seen in headless Chrome with real clicks and keys. The client's own scripts draw them. People, Settings, Report, Controls, respawn, full screen and Leave work. The Leave button shows its L key and L opens the leave prompt. Leave returns to the client's own Home page in its desktop layout. The page has no data and keeps showing its loading ring. Chat messages go to the server and come back as text and a bubble.
-8. Sound. Done, recorded in headless Chrome by `test/sound.mjs`. The recording matches `action_jump.mp3` (correlation 0.999) and `action_footsteps_plastic.mp3` at 1.85 times speed (0.995). Volume 3 gives 30% of the level of volume 10.
+7. Menu, player list and chat. Done, seen in headless Chrome with real clicks and keys. The client's own scripts draw them. People, Settings, Report, Controls, respawn, full screen and Leave work. The Leave button shows its L key and L opens the leave prompt. Leave returns to the client's own Home page in its desktop layout. Chat messages go to the server and come back as text and a bubble.
+8. Sound. Done, recorded in headless Chrome by `test/sound.mjs`. The recording matches `action_jump.mp3` (correlation 0.999) and `action_footsteps_plastic.mp3` at 1.85 times speed (0.995, measured with the R6 character). Volume 3 gives 30% of the level of volume 10.
 9. Cursor. Done, seen in headless Chrome: the client's arrow and hand pictures become the canvas cursor. A right drag locks the mouse and the client draws the arrow where the drag began.
 
-Not started, for the owner to choose from:
-
-- More than one player. Players who are in the game at the same time do not see each other or their chat.
-- Data for the Home page that Leave opens, and thumbnails. The server returns 404 for them and the client carries on.
-- The Windows calls left in code that has not run. Invite Friends, Performance Stats, Micro Profiler and the developer console were not opened.
+10. Several players. Done, seen in headless Chrome with three pages: walking, jumping, their animations, chat text and bubbles, a late joiner, leaving, death and respawn all show for the others.
+11. Home page. Done, seen in headless Chrome: the avatar picture, friends who are online, the Baseplate tile, its details dialog and its play button.
+12. Invite Friends. Done, seen in headless Chrome: the invite arrives in the friend's chat page with a game card, and its Join button joins the game.
+13. Developer console (F9), Performance Stats (Ctrl+F7) and MicroProfiler (Ctrl+F6). Done, seen in headless Chrome. A profiler dump is saved as a download.
 
 ## Build and run
 
@@ -29,7 +28,7 @@ Not started, for the owner to choose from:
 - `node tools/chrome.mjs http://127.0.0.1:8575/ SECONDS shot.png > build/chrome.log` runs headless Chrome.
 - `./c` restarts the server, plays `test/walk.mjs` in headless Chrome and prints what the character did. The pictures are `build/walk0.png` to `walk4.png`. `./j` does a timed run in node and prints warnings and errors.
 - `WATCH=NAME ./c` also sends `test/NAME.lua` as a player script: `watch` logs positions and input, `fall` drops the character off the edge, `reset` kills it. Use `warn` in these scripts. This build does not log `print`.
-- `./cc TEST.mjs [N] [M]` restarts the server, runs a page test from `test/` in headless Chrome and prints errors: `chat`, `menu`, `more`, `sound`. `test/hands.mjs` holds the key and mouse helpers. `node tools/scripts.mjs list|show|find NAME` reads the client's packed scripts.
+- `./cc TEST.mjs [N] [M]` restarts the server, runs a page test from `test/` in headless Chrome and prints errors: `chat`, `menu`, `more`, `sound`, `two` (three players), `respawn`, `home`, `invite`, `tools`. The pictures are in `build/`. `test/hands.mjs` holds the key and mouse helpers. `node tools/scripts.mjs list|show|find NAME` reads the client's packed scripts.
 - `PLACE=file.rbxlx ./srv` serves another place.
 - `./run test` runs 13 checks of the crypto and memory functions.
 - `(cd recomp && cargo build --release --offline)` rebuilds the recompiler.
@@ -60,6 +59,7 @@ The first builds mapped Windows imports to our functions with a list, `src/subst
 - Memory that the client frees must come from its allocator `1cc1510`, which writes a tag in the last byte.
 - A `goto` at the end of an edit needs a `;` before it, or the recompiler does not find the target.
 - The recompiler once dropped the high half of 64-bit results that went straight into another call. Scripts then read PlaceId and UserId as garbage. The rule is in `emit.rs`: a call uses the registers that its callee reads.
+- A wait with a timeout must really wait. The HTTP thread once spun 800,000 times in 5 seconds because a replaced function returned a wrong high half.
 - Write `edx` with `SGV`, never `g_edx =`, or the upper half of 64-bit returns is lost.
 - Part of the VMProtect code is only mutated: normal x86 with junk, spread over `.vmp0`, `.vmp1` and `.fixed`. The recompiler follows it. Function pointers in it have no relocation, so the recompiler also scans its immediates.
 - Real virtual code starts with `push imm; call`. A protected region ends in the native code at the byte pair `60 61` (`pusha; popa`).
@@ -128,6 +128,7 @@ Objects:
 - A property index is absolute in the class and must rise.
 - Types: 2 and 8 string, 7 enum varint, 9 bool, a zigzag, b f32, c f64, 12 u16, 13 three floats, 14 three bytes, 15 two floats, 16 three floats, 1b CFrame (position, then 0 and a 6-byte quaternion, or an orientation id), 1c ref, 21 link, 22 varint, 2c zigzag 64, 2f 16-byte hash of a shared string, 31 name (length byte, 7f for a long name, 80 and up for a dictionary index). A link is a plain string in join data. In items it starts with `prefix index * 2`, index 0 is the empty prefix.
 - Shared strings, only for type 2f. After the second ff, for each hash this connection has not had: `16-byte hash, u8 0, varint length, data`. The hash is BLAKE2b with a 16-byte digest. Sending a known hash again is an error.
+- The rig file's `HipHeight` of 1.35 is too low. The Animate script divides by it and played the run at 1.85 times speed. `server/character.mjs` corrects it, and the run now plays at 1.25 times.
 - The server sets `Player.Character` right after the model and before its parts. Otherwise the Animate script never starts.
 - When the character dies the client deletes its Motor6Ds. When it falls below the world the client sends `NetworkOwnerChanged` with the server's id. The server respawns the character on either.
 - The client contains the server classes too. Server 37ed0a8, ServerReplicator 37e49b4, its join order eae790, writers e73200 (93), e71dd0 (81), e73330 (97).
@@ -139,7 +140,24 @@ Objects:
 - `StreamingEnabled` is forced off because the server does not stream regions.
 - `server/assets/ID` holds the images that the place names and the R15 meshes and animations. They were downloaded once by hand from Roblox. The client asks our server for them.
 
+### Several players
+
+- `server/users.mjs` hands out the users and `server/raknet.mjs` relays between them. Each client is peer 3 to itself, so references are translated per connection. Players spawn 4 studs apart.
+- Movement packet 85: `1b | u64 BE time | u64 BE sequence | 85`, then records until scope 0. A record is the ref, a head byte (bits 0 to 4 humanoid state, bit 5 no child assemblies, bit 6 small velocities), the motors, the body, then the base ref for a root or a u8 index for a child.
+- Motors: varint count, each with a flags byte (bit 0 position, bit 1 u32 rotation).
+- Body flags: 80 no position, 40 no linear velocity, 20 no angular velocity, low 5 bits an orientation id or 0 for 6 bytes.
+- A client sends one body. It expects `u8 count` and a `f32 BE` time offset per body after the motors. `relayed` in `server/moves.mjs` adds them.
+
+### Home page and app messages
+
+- `server/site.mjs` answers the friends, presence, game and thumbnail requests. The friend list must end: page 2 is empty, or Invite Friends loads forever.
+- The pictures in `server/pictures` are cropped from screenshots of this port.
+- `server/messages.mjs` is the app's chat. It lives in memory.
+- An invite is joined through `/v1/play-with-user`. There is one server, so it gets the same answer as `/v1/join-game`.
+
 ### Chat
+
+- The event arguments are text, prefix, metadata, id, source, channel, timestamp, status. A client drops messages whose source and channel are swapped.
 
 - The client sends `ClientToServerMessageReplicateSignal` and expects `ServerToClientMessageReplicateSignal` with status 2. The input bar needs `TargetTextChannel`, and `Player.ChatPrivacyMode` must be 0.
 
@@ -204,8 +222,10 @@ Server shortcuts:
 
 - The join script is sent inline in the join answer, so the client's signature check only runs for `joinScriptUrl` and teleports.
 - The server does not filter chat text. It rejects blank text and text over 200 characters.
-- The server ignores physics packets and most items. It never checks movement.
-- The server sends two flags. The loading screen script fails without `FFlagLuaAppUseUIBloxColorPalettes1`, and the desktop side bar needs `FFlagLuaAppSystemBar`. All other flags have their built-in defaults.
+- The server relays movement and never checks it. It ignores most items.
+- Every player who is online is a friend of every other. App messages show up when the page is opened, not live, and are gone when the server restarts.
+- The server sends four flags. All others have their built-in defaults. The loading screen script needs `FFlagLuaAppUseUIBloxColorPalettes1`, the desktop side bar needs `FFlagLuaAppSystemBar`, the chat page needs `FFlagLuaAppUseNewRoactChatReducers`, and plain picture links need `SpecialCaseSupportRbxCdnInAppDataModel2`. The last one is a dynamic C++ flag, so the answer must call it `DFFlag...`.
+- The avatar page's model needs 15 meshes (7430070991 to 7430071119) that are not in `server/assets`. The avatar editor, shop and search have no data.
 - The app policy answer in `server/roblox.mjs` is written by hand. With an empty answer the home page uses its phone layout.
 
 HTTP:
@@ -219,4 +239,4 @@ Input, audio, display:
 - FMOD's own mixer fills a ring buffer that `web/sound.js` plays at 48 kHz stereo. The buffer is 4096 frames, 85 ms. Browsers stay silent until the first click or key. Recording devices are reported as none and the device change watcher is removed.
 - The camera and the face tracker report themselves as unavailable.
 - Device info is made up: 8192 MB of memory, 4096 MB free, no CPU speed.
-- WebGPU backend: points are always 1 px, there is no wireframe fill, no border sampler, RGB5A1 is expanded, and debug markers, GPU timers and VR are dropped.
+- WebGPU backend: points are always 1 px, there is no wireframe fill, no border sampler, RGB5A1 is expanded, and debug markers, GPU timers and VR are dropped. The stats show 0 ms for the GPU.

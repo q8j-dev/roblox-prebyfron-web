@@ -1,0 +1,25 @@
+import { hands } from './hands.mjs';
+export default async (one) => {
+  await one.sleep(1500);
+  const two = await one.open();
+  await one.sleep(6500);
+  const a = hands(one);
+  let n = 0;
+  const shot = async () => { await Promise.all([one, two].map((p, i) => p.shot(`build/respawn${n}${'ab'[i]}.png`))); n++; };
+  await a.key('keyDown', 'w');
+  await one.sleep(700);
+  await a.key('keyUp', 'w');
+  await a.tap('Escape');
+  await one.sleep(900);
+  await a.tap('r');
+  await one.sleep(900);
+  await a.tap('Enter');
+  await one.sleep(1500);
+  await shot();
+  await one.sleep(6500);
+  await shot();
+  await a.key('keyDown', 'w');
+  await one.sleep(600);
+  await shot();
+  await a.key('keyUp', 'w');
+};

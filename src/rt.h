@@ -42,7 +42,8 @@ extern "C" {
 GREG(eax); GREG(ecx); GREG(edx); GREG(ebx); GREG(esp); GREG(ebp); GREG(esi); GREG(edi); GREG(fs);
 
 #define RG(r) ({ u32 z_ = g_##r; __asm__("" : "=r"(z_) : "0"(z_)); z_; })
-#define SG(r) do { u32 z_ = r; __asm__("" : "=r"(z_) : "0"(z_)); g_##r = z_; } while (0);
+#define SGV(r, v) do { u32 z_ = (v); __asm__("" : "=r"(z_) : "0"(z_)); g_##r = z_; } while (0);
+#define SG(r) SGV(r, r)
 
 typedef struct {
   V x[8];

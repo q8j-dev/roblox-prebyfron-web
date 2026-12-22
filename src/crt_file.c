@@ -128,7 +128,7 @@ HAND(26ca4aa) {
   u32 i = INFO(ARG(0)), h = OSH(i);
   i64 r = vfs_is(h) ? vfs_seek(h, (i64)((u64)ARG(2) << 32 | ARG(1)), (int)ARG(3)) : -1;
   if (r < 0) crt_errno(22); else OSF(i) &= ~FEOFLAG;
-  g_edx = (u32)((u64)r >> 32);
+  SGV(edx, (u32)((u64)r >> 32))
   RET((u32)r);
 }
 HAND(26ca52d) {
@@ -150,7 +150,7 @@ HAND(26b7d90) {
   ENTER;
   u32 st = ARG(0);
   if (!M32(st, 8)) {
-    g_edx = ARG(2);
+    SGV(edx, ARG(2))
     RET(ARG(1));
   }
   u32 i = INFO(M32(st, 16)), h = OSH(i), left = M32(st, 0) - M32(st, 4);
@@ -166,7 +166,7 @@ HAND(26b7d90) {
     prev = c;
   }
   (void)prev;
-  g_edx = (u32)((u64)at >> 32);
+  SGV(edx, (u32)((u64)at >> 32))
   RET((u32)at);
 }
 HAND(26ca1a2) { ENTER; RET(0); }

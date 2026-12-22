@@ -1,0 +1,5 @@
+#!/bin/sh
+cd "$(dirname "$0")"
+pkill -f server/server.mjs
+nohup node server/server.mjs > build/server.log 2>&1 &
+sleep 0.5

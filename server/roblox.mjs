@@ -1,5 +1,5 @@
 const json = (o, status = 200) => ({ status, body: JSON.stringify(o) });
-const flags = {};
+const flags = { FLogDataModelPatchConfigurer: '7', FLogDataModelPatchAnalytics: '7' };
 const routes = [
   [/^clientsettings(cdn)?\./, /^\/v2\/settings(-compressed)?\/application\/(\w+)/, () => json({ applicationSettings: flags })],
 ];

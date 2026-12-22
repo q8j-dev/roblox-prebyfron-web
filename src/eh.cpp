@@ -14,7 +14,7 @@ extern "C" u32 eh_run(Body b, const u32 *entries, int funclet, u32 ecx, u32 edx)
       if (!*e || (!funclet && u.node >= s0)) throw;
       entry = u.cont;
       g_esp = u.esp;
-      g_ebp = u.ebp;
+      SGV(ebp, u.ebp)
     }
   }
 }
@@ -35,11 +35,11 @@ struct Exc {
 static thread_local Exc *cur;
 static u32 funclet(u32 fn, u32 node) {
   u32 s = g_esp, b = g_ebp;
-  g_ebp = node + 12;
+  SGV(ebp, node + 12)
   g_esp = s - 4;
   u32 r = rt_icall(fn, 0, 0);
   g_esp = s;
-  g_ebp = b;
+  SGV(ebp, b)
   return r;
 }
 static void unwind_to(u32 node, u32 fi, i32 target) {

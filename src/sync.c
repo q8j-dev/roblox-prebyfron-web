@@ -185,7 +185,7 @@ u32 thread_yield(void) { static u32 z; fwait(&z, 0, 0.05); return 1; }
 u32 time_counter(u32 p) { M64(p, 0) = (u64)(emscripten_get_now() * 10000.0) + 100000000ull; return 1; }
 u32 time_frequency(u32 p) { M64(p, 0) = 10000000ull; return 1; }
 u32 time_ms(void) { return (u32)(u64)emscripten_get_now() + 100000; }
-u32 time_ms64(void) { u64 v = (u64)emscripten_get_now() + 100000; g_edx = (u32)(v >> 32); return (u32)v; }
+u32 time_ms64(void) { u64 v = (u64)emscripten_get_now() + 100000; SGV(edx, (u32)(v >> 32)) return (u32)v; }
 void time_file(u32 p) { M64(p, 0) = (u64)(emscripten_date_now() * 10000.0) + 116444736000000000ull; }
 u32 time_period(u32 n) { (void)n; return 0; }
 

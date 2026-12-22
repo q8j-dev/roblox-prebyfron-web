@@ -17,21 +17,7 @@ void web_log(const char *fmt, ...) {
 }
 
 void web_stack(void);
-void rt_backtrace(void) {
-  u32 fs = g_fs;
-  web_log("tid %x esp %x ecx? last fs0 %x", thread_id(), g_esp, fs ? M32(fs, 0) : 0);
-  u32 sp = g_esp, n = 0;
-  char line[1200];
-  int k = 0;
-  for (u32 i = 0; i < 4096 && n < 40; i++) {
-    u32 v = M32(sp + 4 * i, 0);
-    if (v > 0x401005 && v < 0x28b5500 && (M8(v - 5, 0) == 0xe8 || M8(v - 2, 0) == 0xff || M8(v - 3, 0) == 0xff || M8(v - 6, 0) == 0xff)) {
-      k += snprintf(line + k, sizeof line - k, "%x ", v);
-      n++;
-    }
-  }
-  web_log("guest stack: %s", k ? line : "");
-}
+void rt_backtrace(void) { web_stack(); }
 
 EM_JS(void, web_stack_id, (u32 id), {
   const k = Error.stackTraceLimit;
@@ -42,7 +28,7 @@ EM_JS(void, web_stack_id, (u32 id), {
 });
 void web_stack(void) { web_stack_id(thread_id()); }
 static _Noreturn void die(void) {
-  rt_backtrace();
+  web_log("esp %x", g_esp);
   web_stack();
   emscripten_force_exit(3);
   __builtin_trap();
@@ -89,7 +75,7 @@ void rt_link(void) {
 }
 
 u32 rt_call(u32 va, u32 ecx, u32 edx, int n, ...) {
-  u32 s = g_esp, e = s - 4 * n - 4;
+  u32 s = RG(esp), e = s - 4 * n - 4, bx = RG(ebx), bp = RG(ebp), si = RG(esi), di = RG(edi);
   va_list a;
   va_start(a, n);
   for (int i = 0; i < n; i++) M32(e, 4 + 4 * i) = va_arg(a, u32);
@@ -97,12 +83,16 @@ u32 rt_call(u32 va, u32 ecx, u32 edx, int n, ...) {
   M32(e, 0) = 0;
   g_esp = e;
   u32 r = rt_icall(va, ecx, edx);
+  SGV(ebx, bx);
+  SGV(ebp, bp);
+  SGV(esi, si);
+  SGV(edi, di);
   g_esp = s;
   return r;
 }
 
 u32 rt_callf(Fn f, u32 ecx, u32 edx, int n, ...) {
-  u32 s = g_esp, e = s - 4 * n - 4;
+  u32 s = RG(esp), e = s - 4 * n - 4, bx = RG(ebx), bp = RG(ebp), si = RG(esi), di = RG(edi);
   va_list a;
   va_start(a, n);
   for (int i = 0; i < n; i++) M32(e, 4 + 4 * i) = va_arg(a, u32);
@@ -110,6 +100,10 @@ u32 rt_callf(Fn f, u32 ecx, u32 edx, int n, ...) {
   M32(e, 0) = 0;
   g_esp = e;
   u32 r = f(ecx, edx);
+  SGV(ebx, bx);
+  SGV(ebp, bp);
+  SGV(esi, si);
+  SGV(edi, di);
   g_esp = s;
   return r;
 }

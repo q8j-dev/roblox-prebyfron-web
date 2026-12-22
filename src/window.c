@@ -106,6 +106,10 @@ u32 shift_key(u32 scan) { return scan == 0x36 ? 0xa1 : 0xa0; }
 u32 f_71fa50(u32, u32);
 u32 f_af72a0(u32, u32);
 static void run_task(Msg *m) { rt_callf(f_af72a0, 0, 0, 7, 0, 0, 0x466, 0, m->lp, (u32)m->rec, 0); }
+EM_ASYNC_JS(void, web_wait, (void *p, int n), {
+  const w = Atomics.waitAsync(HEAP32, p >>> 2, n, 1000);
+  if (w.async) await w.value;
+});
 void web_loop(u32 app) {
   u32 me = web_dispatcher(thread_id());
   (void)app;
@@ -126,7 +130,8 @@ void web_loop(u32 app) {
         rt_callf(f_71fa50, 0, 0, 4, m->hwnd, msg, m->wp, m->lp);
       free(m);
     }
-    emscripten_futex_wait(&count, n, 1e9);
+    gfx_after();
+    web_wait(&count, n);
   }
 }
 HAND(af73a0) {

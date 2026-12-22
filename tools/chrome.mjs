@@ -18,6 +18,7 @@ let id = 0;
 const wait = new Map();
 const send = (method, params = {}, sessionId) => new Promise((ok) => { wait.set(++id, ok); s.send(JSON.stringify({ id, method, params, sessionId })); });
 const text = (a) => a.map((x) => x.value ?? x.description ?? x.unserializableValue ?? '').join(' ');
+const workers = [];
 let closed;
 s.onmessage = (m) => {
   const d = JSON.parse(m.data);
@@ -28,6 +29,7 @@ s.onmessage = (m) => {
   if (d.method === 'Inspector.targetCrashed' || d.method === 'Target.targetCrashed') { console.log('page crashed'); closed = true; }
   if (d.method === 'Target.attachedToTarget') {
     const q = d.params.sessionId;
+    if (d.params.targetInfo.type === 'worker') workers.push(q);
     send('Runtime.enable', {}, q);
     send('Log.enable', {}, q);
     send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, q);
@@ -35,11 +37,12 @@ s.onmessage = (m) => {
 };
 const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
 const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, sessionId);
 await send('Page.enable', {}, sessionId);
 await send('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId);
 await send('Page.navigate', { url }, sessionId);
 const sleep = (n) => new Promise((ok) => setTimeout(ok, n));
-const page = { send: (m, a) => send(m, a, sessionId), sleep, eval: async (e) => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }, sessionId)).result?.value, shot: async (f) => { const r = await send('Page.captureScreenshot', { format: 'png' }, sessionId); if (r.data) fs.writeFileSync(f, Buffer.from(r.data, 'base64')); } };
+const page = { worker: (e) => Promise.all(workers.map(async (q) => (await Promise.race([send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }, q), sleep(8000)]))?.result?.value)).then((l) => l.filter((x) => x !== undefined && x !== null)), send: (m, a) => send(m, a, sessionId), sleep, eval: async (e) => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }, sessionId)).result?.value, shot: async (f) => { const r = await send('Page.captureScreenshot', { format: 'png' }, sessionId); if (r.data) fs.writeFileSync(f, Buffer.from(r.data, 'base64')); } };
 if (script) await (await import(path.resolve(script))).default(page);
 const until = Date.now() + Number(secs) * 1000;
 while (!closed && Date.now() < until) await sleep(200);

@@ -451,6 +451,7 @@ HAND(be3970) {
   sync();
   u32 fb = M32(ecx, 0x68);
   gpu_present(fb ? PT(GTex, M32(M32(fb, 0x40), 0), 0x54) : 0);
+  web_view.frames++;
   *(u64 *)(ecx + 0x140) += 1;
   M32(ecx, 0x5c) = M32(ecx, 0x58);
   M32(ecx, 0x58) = 0;

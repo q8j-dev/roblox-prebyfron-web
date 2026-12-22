@@ -3,7 +3,7 @@
 typedef struct {
   u32 w, h;
   float dpr;
-  u32 sw, sh, focus, lock, full, cursor, text, pad[2];
+  u32 sw, sh, focus, lock, full, cursor, text, frames, pad;
 } WebWindow;
 extern WebWindow web_view;
 u32 web_focused(void);

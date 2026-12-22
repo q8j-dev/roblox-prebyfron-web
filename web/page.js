@@ -60,6 +60,7 @@ function start() {
     const full = !!document.fullscreenElement;
     if (h[s + 7] && !full) document.documentElement.requestFullscreen().catch(() => {});
     if (!h[s + 7] && full) document.exitFullscreen();
+    if (h[s + 10] && note.textContent === 'Loading') note.textContent = '';
     canvas.style.cursor = cursors[h[s + 8] ? 1 : 0];
   };
   const loop = () => { state(); requestAnimationFrame(loop); };

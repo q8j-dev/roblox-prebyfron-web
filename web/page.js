@@ -19,9 +19,9 @@ const size = () => {
   const d = devicePixelRatio;
   api.resize(Math.max(1, Math.round(innerWidth * d)), Math.max(1, Math.round(innerHeight * d)), d, Math.round(screen.width * d), Math.round(screen.height * d));
 };
-const mouse = (e, flags) => {
+const mouse = (e, flags, wheel = 0) => {
   const d = devicePixelRatio;
-  api.mouse(Math.round(e.clientX * d), Math.round(e.clientY * d), Math.round((e.movementX || 0) * d), Math.round((e.movementY || 0) * d), flags, 0);
+  api.mouse(Math.round(e.clientX * d), Math.round(e.clientY * d), Math.round((e.movementX || 0) * d), Math.round((e.movementY || 0) * d), flags, wheel);
 };
 const downs = [1, 16, 4];
 const key = (e, down) => {
@@ -46,9 +46,8 @@ function start() {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const d = devicePixelRatio;
     const n = Math.max(-1200, Math.min(1200, Math.round(-e.deltaY * (e.deltaMode ? 40 : 1.2))));
-    if (n) api.event(0x20a, (n & 0xffff) << 16, (Math.round(e.clientY * d) << 16) | (Math.round(e.clientX * d) & 0xffff));
+    if (n) mouse(e, 0x400, n);
   }, { passive: false });
   addEventListener('keydown', (e) => key(e, 1));
   addEventListener('keyup', (e) => key(e, 0));

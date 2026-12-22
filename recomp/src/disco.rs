@@ -24,6 +24,7 @@ pub struct Func {
     pub tables: BTreeMap<u32, JumpTable>,
     pub vm: Vec<u32>,
     pub bad: Vec<u32>,
+    pub stops: Vec<u32>,
     pub entries: Vec<u32>,
     pub handler: u32,
     pub ninsn: u32,
@@ -230,17 +231,15 @@ impl Disco {
                             }
                         }
                         if nr || im.u8(next) == 0xcc {
-                            out.bad.push(next);
-                            seen.insert(next, next + 1);
-                            ends.insert(next + 1);
+                            out.stops.push(ip);
+                            ends.insert(next);
                             break;
                         }
                     }
                     FlowControl::IndirectCall => {
                         if im.u8(next) == 0xcc {
-                            out.bad.push(next);
-                            seen.insert(next, next + 1);
-                            ends.insert(next + 1);
+                            out.stops.push(ip);
+                            ends.insert(next);
                             break;
                         }
                     }

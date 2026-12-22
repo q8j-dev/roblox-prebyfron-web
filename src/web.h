@@ -6,7 +6,7 @@ extern "C" {
 #define ARG(i) M32(esp, 4 + 4 * (i))
 #define RETN(n, v) do { u32 rv_ = (v); g_esp = esp + 4 + 4 * (n); return rv_; } while (0)
 #define RET(v) RETN(0, v)
-#define ENTER u32 esp = g_esp; (void)esp; (void)ecx; (void)edx
+#define ENTER u32 esp = RG(esp); (void)esp; (void)ecx; (void)edx
 
 void web_log(const char *fmt, ...);
 u32 rt_call(u32 va, u32 ecx, u32 edx, int n, ...);
@@ -15,6 +15,11 @@ u32 guest_alloc(u32 n);
 u32 str_new(u32 p, const char *s);
 void str_set(u32 p, const char *s);
 const char *str_get(u32 p);
+u32 web_window(void);
+void web_loop(u32 app);
+u32 timer_new(u32,u32,u32);
+u32 timer_set(u32,u32,u32,u32,u32,u32);
+u32 handle_dup(u32,u32,u32,u32,u32,u32,u32);
 u32 guid_new(u32 p);
 u32 yes(void);
 u32 no(void);

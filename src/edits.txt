@@ -1,0 +1,7 @@
+72049c-72067a goto L72067a;
+72180d-7218fb eax=web_window();
+7219cc-7219eb goto L7219eb;
+7219f0-721a03 M8(ebp,-4)=0x39;eax=0;
+721a38-721a53 M32(ebp,-4)=0x39;
+721a65-721ac1 web_loop(edi);goto L721c24;
+189082d-1890834 goto L189085c;

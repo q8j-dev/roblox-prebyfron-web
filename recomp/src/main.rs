@@ -146,6 +146,10 @@ pub fn learn(im: &Image, d: &mut Disco) -> bool {
         if !hard.contains(&f.start) && f.start % 16 != 0 {
             continue;
         }
+        if tabs.contains(&f.start) {
+            rej.insert(f.start);
+            continue;
+        }
         for b in &f.blocks {
             let mut dec = iced_x86::Decoder::with_ip(32, &im.slice(b.start)[..(b.end - b.start) as usize], b.start as u64, 0);
             while dec.can_decode() {
@@ -159,6 +163,10 @@ pub fn learn(im: &Image, d: &mut Disco) -> bool {
     }
     for &s in &d.starts {
         let r = (s - BASE) as usize;
+        if s % 16 == 0 && (tabs.contains(&(s - 1)) || im.u8(s - 1) == 0xcc) {
+            rej.remove(&s);
+            continue;
+        }
         if !hard.contains(&s) && interior[r / 64] >> (r % 64) & 1 != 0 {
             rej.insert(s);
         }
@@ -445,7 +453,15 @@ fn generate(im: &Image, d: &Disco, cx: &ana::Ctx, inf: &HashMap<u32, ana::Info>,
         }
     }
     let have = markers(src, "IMP(");
-    let e = emit::Emitter { cx, infos: inf, subst: &subst };
+    let mut edits: BTreeMap<u32, (u32, String)> = BTreeMap::new();
+    for l in std::fs::read_to_string(format!("{}/edits.txt", src)).unwrap().lines() {
+        if let Some((r, c)) = l.split_once(' ') {
+            let (a, z) = r.split_once('-').unwrap_or((r, r));
+            let h = |x: &str| u32::from_str_radix(x, 16).unwrap();
+            edits.insert(h(a), (h(z), c.into()));
+        }
+    }
+    let e = emit::Emitter { cx, infos: inf, subst: &subst, edits: &edits };
     let list: Vec<&Func> = d.funcs.values().filter(|f| !ov.contains(&f.start)).collect();
     let res: Vec<(u32, u32, emit::Out)> = list.par_iter().map(|f| (f.start, f.ninsn, emit::emit(&e, f))).collect();
     let mut unk: HashMap<iced_x86::Mnemonic, (u32, u32)> = HashMap::new();

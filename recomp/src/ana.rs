@@ -179,6 +179,16 @@ pub fn decode_block(im: &Image, b: &Block) -> Vec<Instruction> {
             v.push(n);
             continue;
         }
+        if i.is_call_near() && i.near_branch32() == 0x269dc90 {
+            if let Some(l) = v.last().filter(|l: &&Instruction| l.code() == Code::Mov_r32_imm32 && l.op0_register() == Register::EAX) {
+                let mut n = Instruction::with2(Code::Sub_rm32_imm32, Register::ESP, l.immediate32()).unwrap();
+                n.set_ip32(i.ip32());
+                n.set_len(i.len());
+                n.set_next_ip32(i.next_ip32());
+                v.push(n);
+                continue;
+            }
+        }
         v.push(i);
     }
     v
@@ -194,7 +204,7 @@ pub fn succs(f: &Func, idx: &HashMap<u32, usize>, bi: usize, last: &Instruction)
             }
         }
     };
-    if f.bad.contains(&b.start) {
+    if f.bad.contains(&b.start) || f.stops.contains(&last.ip32()) {
         return o;
     }
     match last.flow_control() {

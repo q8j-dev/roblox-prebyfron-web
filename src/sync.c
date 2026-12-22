@@ -180,7 +180,7 @@ u32 time_ms64(void) { u64 v = (u64)emscripten_get_now() + 100000; g_edx = (u32)(
 void time_file(u32 p) { M64(p, 0) = (u64)(emscripten_date_now() * 10000.0) + 116444736000000000ull; }
 u32 time_period(u32 n) { (void)n; return 0; }
 
-enum { EVENT = 0x45564e54, SEM, MUTEX, THREAD, OTHER };
+enum { EVENT = 0x45564e54, SEM, MUTEX, THREAD, TIMER, OTHER };
 typedef struct {
   u32 magic;
   u32 seq;
@@ -191,6 +191,7 @@ typedef struct {
   u32 owner;
   u32 refs;
   u32 fn, arg, stack, tid, code, suspended;
+  double due;
 } Obj;
 #define OBJ(h) ((Obj *)(h))
 static u32 wait_gen;
@@ -272,6 +273,33 @@ u32 mutex_release(u32 h) {
   bump(o);
   return 1;
 }
+u32 timer_new(u32 sa, u32 manual, u32 name) {
+  Obj *o = mk(TIMER);
+  (void)sa; (void)name;
+  o->manual = manual;
+  err_set(0);
+  return (u32)o;
+}
+u32 timer_set(u32 h, u32 due, u32 period, u32 fn, u32 arg, u32 resume) {
+  if (!isobj(h)) return 0;
+  Obj *o = OBJ(h);
+  i64 d = M64(due, 0);
+  (void)period; (void)fn; (void)arg; (void)resume;
+  raw_lock(&o->lk);
+  o->due = emscripten_get_now() + (d <= 0 ? -d / 10000.0 : d / 10000.0 - 11644473600000.0 - emscripten_date_now());
+  o->count = 1;
+  raw_unlock(&o->lk);
+  bump(o);
+  return 1;
+}
+static __thread u32 my_obj;
+u32 handle_dup(u32 p, u32 h, u32 q, u32 out, u32 acc, u32 inh, u32 opt) {
+  (void)p; (void)q; (void)acc; (void)inh; (void)opt;
+  if (h == 0xfffffffe) h = my_obj;
+  if (isobj(h)) AA(&OBJ(h)->refs, 1);
+  if (out) M32(out, 0) = h;
+  return 1;
+}
 static int take(Obj *o) {
   int r = 0;
   raw_lock(&o->lk);
@@ -289,6 +317,12 @@ static int take(Obj *o) {
       if (!o->owner || o->owner == thread_id()) o->owner = thread_id(), o->count++, r = 1;
       break;
     case THREAD: r = o->count; break;
+    case TIMER:
+      if (o->count && emscripten_get_now() >= o->due) {
+        r = 1;
+        if (!o->manual) o->count = 0;
+      }
+      break;
     default: r = 1;
   }
   raw_unlock(&o->lk);
@@ -311,7 +345,11 @@ u32 wait_one(u32 h, u32 ms) {
     if (!ms) return 258;
     double left = end - emscripten_get_now();
     if (left <= 0) return 258;
-    fwait(&o->seq, s, left);
+    if (o->magic == TIMER && o->count) {
+      double t = o->due - emscripten_get_now();
+      left = t < left ? t : left;
+    }
+    if (left > 0) fwait(&o->seq, s, left);
   }
 }
 u32 wait_one_ex(u32 h, u32 ms, u32 al) { (void)al; return wait_one(h, ms); }
@@ -341,7 +379,14 @@ u32 wait_many(u32 n, u32 hs, u32 all, u32 ms) {
     }
     double left = end - emscripten_get_now();
     if (left <= 0) break;
-    fwait(&wait_gen, g, left);
+    for (u32 i = 0; i < n; i++) {
+      Obj *o = OBJ(M32(hs, 4 * i));
+      if (isobj((u32)o) && o->magic == TIMER && o->count) {
+        double t = o->due - emscripten_get_now();
+        left = t < left ? t : left;
+      }
+    }
+    if (left > 0) fwait(&wait_gen, g, left);
   }
 out:
   AA(&multi_waiters, -1);

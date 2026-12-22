@@ -13,3 +13,4 @@ HAND(25fed50) {
 HAND(4d4910) { ENTER; M32(0x3F2AF88, 0) = 0xc001; RET(0); }
 HAND(74dfd0) { ENTER; RETN(1, 0); }
 HAND(74e6b0) { ENTER; RET(str_new(ecx, "0, 574, 0, 5740446")); }
+HAND(7263c0) { ENTER; RETN(1, 0); }

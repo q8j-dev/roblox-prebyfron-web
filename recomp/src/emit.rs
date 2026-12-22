@@ -239,6 +239,7 @@ pub struct Emitter<'a> {
     pub cx: &'a Ctx<'a>,
     pub infos: &'a HashMap<u32, Info>,
     pub subst: &'a HashMap<String, (String, u32, u8)>,
+    pub edits: &'a BTreeMap<u32, (u32, String)>,
 }
 
 pub struct Out {
@@ -483,7 +484,7 @@ impl<'a> G<'a> {
     fn getout(&mut self, out: u32) {
         for r in [1, 2, 3, 5, 6, 7] {
             if out >> r & 1 != 0 {
-                write!(self.o.text, "{0}=g_{0};", R32[r]).unwrap();
+                write!(self.o.text, "{0}=RG({0});", R32[r]).unwrap();
             }
         }
         for r in 0..8 {
@@ -522,6 +523,19 @@ impl<'a> G<'a> {
 
     fn call(&mut self, t: u32, ra: u32) {
         let e = self.e;
+        if let Some(a) = match t {
+            0x269dc90 => Some(4),
+            0x269e0d0 => Some(16),
+            0x269e0e6 => Some(8),
+            _ => None,
+        } {
+            write!(self.o.text, "esp=(esp-eax)&0x{:x}u;", (a as u32).wrapping_neg()).unwrap();
+            return;
+        }
+        if t == 0x269d718 {
+            write!(self.o.text, "if(ecx!=M32(0x3ce9024u,0))TRAP(0x269d721);").unwrap();
+            return;
+        }
         if !e.cx.d.in_code(t) || !e.cx.d.funcs.contains_key(&t) {
             write!(self.o.text, "VMTRAP(0x{:x},0x{:x});", self.f.start, t).unwrap();
             return;
@@ -536,16 +550,16 @@ impl<'a> G<'a> {
         write!(self.o.text, "CP(0x{:x})g_esp=esp;{}f_{:x}({},{});", ra, asg, t, c, d).unwrap();
         let sp = match j.pops {
             Some(p) => format!("esp+={};", 4 + p),
-            None => "esp=g_esp;".to_string(),
+            None => "esp=RG(esp);".to_string(),
         };
         self.o.text += &sp;
         self.getout(j.out & j.modr & !EAX);
     }
 
     fn icall(&mut self, tgt: &str, ra: u32) {
-        write!(self.o.text, "{{u32 t={};CP(0x{:x})g_esp=esp;eax=ICALL(t,ecx,edx);esp=g_esp;", tgt, ra).unwrap();
+        write!(self.o.text, "{{u32 t={};CP(0x{:x})g_esp=esp;eax=ICALL(t,ecx,edx);esp=RG(esp);", tgt, ra).unwrap();
         if self.live & EDX != 0 {
-            self.o.text += "edx=g_edx;";
+            self.o.text += "edx=RG(edx);";
         }
         self.o.text += "}";
     }
@@ -559,7 +573,7 @@ impl<'a> G<'a> {
         write!(self.o.text, "g_esp=esp;{}f_{:x}(ecx,edx);", asg, t).unwrap();
         let sp = match j.pops {
             Some(p) => format!("esp+={};", 4 + p),
-            None => "esp=g_esp;".to_string(),
+            None => "esp=RG(esp);".to_string(),
         };
         self.o.text += &sp;
         self.getout(j.out & j.modr & !EAX);
@@ -1090,12 +1104,12 @@ impl<'a> G<'a> {
                         if m0 && i.memory_base() == Register::None && i.memory_index() == Register::None {
                             if let Some(n) = self.im.imports.get(&i.memory_displacement32()) {
                                 self.o.imps.insert(n.clone());
-                                p!("g_esp=esp;eax=imp_{}(ecx,edx);esp=g_esp;", n);
+                                p!("g_esp=esp;eax=imp_{}(ecx,edx);esp=RG(esp);", n);
                                 self.retx();
                                 return;
                             }
                         }
-                        p!("{{u32 t={};g_esp=esp;eax=ICALL(t,ecx,edx);esp=g_esp;edx=g_edx;}}", t);
+                        p!("{{u32 t={};g_esp=esp;eax=ICALL(t,ecx,edx);esp=RG(esp);edx=RG(edx);}}", t);
                         self.retx();
                     }
                 } else {
@@ -1130,14 +1144,14 @@ impl<'a> G<'a> {
                                 p!("esp+={};", 4 * c);
                             }
                             if *k == b'd' {
-                                p!("edx=g_edx;");
+                                p!("edx=RG(edx);");
                             }
                             return;
                         }
                         self.o.imps.insert(n.clone());
-                        p!("CP(0x{:x})g_esp=esp;eax=imp_{}(ecx,edx);esp=g_esp;", ra, n);
+                        p!("CP(0x{:x})g_esp=esp;eax=imp_{}(ecx,edx);esp=RG(esp);", ra, n);
                         if self.live & EDX != 0 {
-                            p!("edx=g_edx;");
+                            p!("edx=RG(edx);");
                         }
                         return;
                     }
@@ -1684,12 +1698,25 @@ pub fn emit(e: &Emitter, f: &Func) -> Out {
             g.st = stat[b][j];
             g.need = needs[j];
             g.live = lives[j];
+            let ip = code[b][j].ip32();
+            if let Some((a, (z, t))) = e.edits.range(..=ip).next_back() {
+                if ip == *a {
+                    g.o.text += t;
+                    g.o.text += "\n";
+                }
+                if ip < *z {
+                    continue;
+                }
+            }
             g.insn(&code[b][j], &idx);
             g.o.text += "\n";
         }
         let l = code[b].last().unwrap();
         let ft = !matches!(l.flow_control(), FlowControl::UnconditionalBranch | FlowControl::Return | FlowControl::IndirectBranch | FlowControl::Exception) && !(l.flow_control() == FlowControl::Interrupt && l.mnemonic() != Mnemonic::Int);
-        if ft {
+        if ft && f.stops.contains(&l.ip32()) {
+            g.trap(bl.end);
+            g.o.text += "\n";
+        } else if ft {
             if let Some(&nb) = idx.get(&bl.end) {
                 if nb != b + 1 {
                     write!(g.o.text, "goto L{:x};\n", bl.end).unwrap();
@@ -1709,10 +1736,10 @@ pub fn emit(e: &Emitter, f: &Func) -> Out {
     } else {
         writeln!(h, "u32 f_{:x}(u32 ecx,u32 edx){{", f.start).unwrap();
     }
-    h += "u32 esp=g_esp";
+    h += "u32 esp=RG(esp)";
     for r in [0usize, 3, 5, 6, 7] {
         if info.inn >> r & 1 != 0 && r != 4 {
-            write!(h, ",{0}=g_{0}", R32[r]).unwrap();
+            write!(h, ",{0}=RG({0})", R32[r]).unwrap();
         } else {
             write!(h, ",{}=0", R32[r]).unwrap();
         }
@@ -1743,7 +1770,7 @@ pub fn emit(e: &Emitter, f: &Func) -> Out {
     if g.body {
         h += "switch(entry){case 0:break;";
         for x in &f.entries {
-            write!(h, "case 0x{0:x}:ebp=g_ebp;goto L{0:x};", x).unwrap();
+            write!(h, "case 0x{0:x}:ebp=RG(ebp);goto L{0:x};", x).unwrap();
         }
         h += "}\n";
     }

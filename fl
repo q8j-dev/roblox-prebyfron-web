@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+import subprocess, sys, os, re
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+f, a = sys.argv[1], int(sys.argv[2], 16)
+n = int(sys.argv[3]) if len(sys.argv) > 3 else 200
+take = {int(x, 16) for x in os.environ.get('TAKE', '').split(',') if x}
+code = {}
+order = []
+for l in subprocess.run(['./rc', 'dis', f], capture_output=True, text=True).stdout.splitlines():
+    if l.startswith('--'): continue
+    k, t = l.split(' ', 1)
+    code[int(k, 16)] = t
+    order.append(int(k, 16))
+nxt = dict(zip(order, order[1:]))
+seen = set()
+while a in code and n:
+    if a in seen:
+        print('loop', hex(a)); break
+    seen.add(a)
+    t = code[a]
+    m = re.match(r'jmp (?:short |near )?0*([0-9A-F]+)h$', t)
+    if m:
+        a = int(m[1], 16); continue
+    if not re.match(r'(nop|clc|stc|cmc)\b', t):
+        print('%x %s' % (a, t)); n -= 1
+    if t.startswith('ret') or t.startswith('jmp'): break
+    c = re.match(r'j\w+ (?:short |near )?0*([0-9A-F]+)h$', t)
+    a = int(c[1], 16) if c and a in take else nxt.get(a)

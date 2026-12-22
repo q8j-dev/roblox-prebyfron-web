@@ -61,3 +61,6 @@ eccb76-eccb81 M32(ecx,0)=eax;
 ee630c-ee6313 net_close(eax);
 ed9f89-ed9fb5 M32(ebp,-0x40)=esi+8;
 eda2ae-eda2d7 ;
+e8d95c goto Le8de2b;
+5c18d6b goto L5c18dd4;
+5c17ddb goto L5c17e5c;

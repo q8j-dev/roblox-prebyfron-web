@@ -3,6 +3,7 @@ mod emit;
 mod ana;
 mod image;
 mod stats;
+mod trace;
 use disco::*;
 use image::*;
 use rayon::prelude::*;
@@ -30,6 +31,9 @@ fn hard_tables(im: &Image, d: &Disco) -> Vec<u32> {
             a += 4;
         }
     }
+    let mut used: Vec<u32> = markers("src", "f_").iter().filter_map(|x| u32::from_str_radix(x, 16).ok()).filter(|x| d.in_code(*x)).collect();
+    used.sort();
+    o.extend(used);
     o
 }
 
@@ -187,6 +191,10 @@ fn main() {
         for x in &a[3..] {
             stats::dis(&im, u32::from_str_radix(x.trim_start_matches("0x"), 16).unwrap());
         }
+        return;
+    }
+    if a.get(2).map(|x| x == "trace").unwrap_or(false) {
+        trace::run(&im, u32::from_str_radix(&a[3], 16).unwrap(), a[4].parse().unwrap(), a.len() > 5);
         return;
     }
     let t = im.section(".text");

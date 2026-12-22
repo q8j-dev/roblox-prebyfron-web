@@ -38,3 +38,18 @@ HAND(b5a2e0) { ENTER; RET(0); }
 HAND(6f4430) { ENTER; RET(0); }
 HAND(754440) { ENTER; RET(1); }
 HAND(6edad0) { ENTER; RET(0); }
+HAND(aad600) { ENTER; RET(str_new(ecx, "en-US")); }
+u32 f_ab24e0(u32, u32), f_269d184(u32, u32), f_269d13a(u32, u32), f_73d220(u32, u32);
+static void static_once(u32 guard, u32 object, Fn make) {
+  rt_callf(f_269d184, 0, 0, 1, guard);
+  if (M32(guard, 0) != 0xffffffff) return;
+  rt_callf(make, object, 0, 0);
+  rt_callf(f_269d13a, 0, 0, 1, guard);
+}
+HAND(ab28d0) {
+  ENTER;
+  if (M32(0x42B0C10, 0) == 0 || M32(0x42B0C10, 0) == 0xffffffff) static_once(0x42B0C10, 0x42B0C18, f_ab24e0);
+  if (M32(0x42B0CFC, 0) == 0 || M32(0x42B0CFC, 0) == 0xffffffff) static_once(0x42B0CFC, 0x42B0D00, f_ab24e0);
+  RET(0x42B0C18);
+}
+HAND(ab1f40) { ENTER; RETN(1, rt_callf(f_73d220, ecx, 0, 1, ARG(0))); }

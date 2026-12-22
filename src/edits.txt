@@ -40,3 +40,4 @@ aa988c-aa989d web_post(M32(edi,4),0x466,0,esi);
 71ff2d-71ff37 esp+=8;eax=0;
 6ece77-6ece78 goto L6ecf1f;
 6e4e43-6e4e4c eax=1;
+6eaca3-6ead52 M32(0,0x3f2d334)=0;M32(edi,0x7c)=0;M32(edi,0x80)=0;goto L6ead61;

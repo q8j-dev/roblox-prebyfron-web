@@ -53,3 +53,21 @@ HAND(ab28d0) {
   RET(0x42B0C18);
 }
 HAND(ab1f40) { ENTER; RETN(1, rt_callf(f_73d220, ecx, 0, 1, ARG(0))); }
+HAND(1d7b4e0) {
+  ENTER;
+  char path[VPATH];
+  if (M32(ecx, 0)) RETN(2, 0);
+  u32 s = ARG(0);
+  u32 h = vfs_open(path_w(M32(s, 20) < 8 ? s : M32(s, 0), path), VR);
+  if (!h) RETN(2, 0);
+  if (!vfs_size(h)) {
+    vfs_close(h);
+    RETN(2, 0);
+  }
+  M32(ecx, 0) = vfs_data(h);
+  M32(ecx, 4) = (u32)vfs_size(h);
+  M32(ecx, 8) = h;
+  M32(ecx, 12) = 0;
+  RETN(2, 1);
+}
+HAND(1d7a6d0) { ENTER; M32(ecx, 0) = M32(ecx, 16) = 0; M32(ecx, 20) = 7; RET(ecx); }

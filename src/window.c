@@ -198,3 +198,4 @@ void web_title(u32 s) {
   memcpy(p, (void *)s, n + 2);
   MAIN_THREAD_ASYNC_EM_ASM({ if (globalThis.document) document.title = UTF16ToString($0); _free($0); }, p);
 }
+HAND(b64e30) { ENTER; str_new(ecx, "WebGPU"); RET(ecx); }

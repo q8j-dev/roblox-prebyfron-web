@@ -14,3 +14,4 @@ HAND(18a5ac0) {
   if (!t) t = rt_callf(f_b57a00, 0, 0, 0);
   RET(rt_callf(f_b57a30, t, 0, 1, (u32)s));
 }
+HAND(1e2f8f0) { ENTER; str_new(0x43316bc, ""); RET(0x43316bc); }

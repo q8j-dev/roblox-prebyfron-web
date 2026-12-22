@@ -191,3 +191,5 @@ user32_MessageBoxW web_alert_w 4
 user32_GetClientRect web_client_rect 2
 user32_GetForegroundWindow web_focused 0
 kernel32_GetVersionExA os_version 1
+ws2_32_inet_ntop net_text 4
+ws2_32_inet_pton net_parse 3

@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { answer } from './roblox.mjs';
+import { accept } from './socket.mjs';
+import { connect } from './raknet.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -48,4 +50,5 @@ export const server = http.createServer((req, res) => {
   if (p.startsWith('/out/')) return file(res, inside(path.join(root, 'build/out'), p.slice(4)));
   file(res, inside(path.join(root, 'web'), p === '/' ? '/index.html' : p));
 });
+server.on('upgrade', (req, socket) => (req.url === '/udp' ? accept(req, socket, connect) : socket.destroy()));
 server.listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}`));

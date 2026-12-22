@@ -58,3 +58,39 @@ Module.clientHttp = (() => {
     return { status: x.status, head: 'HTTP/1.1 ' + x.status + ' ' + x.statusText + '\r\n' + h.map((l) => l + '\r\n').join("") + '\r\n', body: new Uint8Array(x.response || 0) };
   };
 })();
+Module.clientSocket = (() => {
+  const node = typeof process === 'object' && process.versions && process.versions.node;
+  const base = node ? (process.env.CLIENT_SERVER || 'http://127.0.0.1:8574').replace('http', 'ws') : typeof location === 'object' ? 'ws://' + location.host : "";
+  const all = {};
+  return {
+    open(id) {
+      const s = { ws: new WebSocket(base + '/udp'), wait: [] };
+      s.ws.binaryType = 'arraybuffer';
+      s.ws.onopen = () => {
+        for (const d of s.wait) s.ws.send(d);
+        s.wait = [];
+      };
+      s.ws.onmessage = (e) => {
+        const d = new Uint8Array(e.data);
+        const p = _malloc(d.length + 8);
+        HEAPU32[(p >>> 2) + 1] = d.length;
+        HEAPU8.set(d, p + 8);
+        _net_deliver(id, p);
+      };
+      s.ws.onerror = () => err('socket ' + id + ' failed');
+      all[id] = s;
+    },
+    send(id, p, n) {
+      const s = all[id];
+      const d = HEAPU8.slice(p, p + n);
+      _free(p);
+      if (!s) return;
+      if (s.ws.readyState === 1) s.ws.send(d);
+      else if (s.ws.readyState === 0) s.wait.push(d);
+    },
+    close(id) {
+      if (all[id]) all[id].ws.close();
+      delete all[id];
+    },
+  };
+})();

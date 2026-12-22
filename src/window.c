@@ -191,3 +191,10 @@ u32 web_view_h(void) { return web_view.h; }
 HAND(71ae60) { ENTER; web_view.text = M8(ecx, 0x10); RET(0); }
 HAND(18ac7c0) { ENTER; RET(0); }
 HAND(bf4280) { return 0; }
+void web_title(u32 s) {
+  u32 n = 0;
+  while (M16(s, n)) n += 2;
+  void *p = malloc(n + 2);
+  memcpy(p, (void *)s, n + 2);
+  MAIN_THREAD_ASYNC_EM_ASM({ document.title = UTF16ToString($0); _free($0); }, p);
+}

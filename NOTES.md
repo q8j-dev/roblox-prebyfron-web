@@ -1,0 +1,119 @@
+# Roblox 0.574.0.5740446 in the browser
+
+A static x86 to C recompile of the unpacked Windows client, changed into a web client with a WebGPU renderer. The source exe is `../files/RobloxPlayerBeta.exe` and is read-only.
+
+## State
+
+1. The client builds, loads in headless Chrome 160 and runs its startup and static constructors. Done, seen in Chrome.
+2. The client's own log works and the main loop runs. Done, seen in Chrome and node.
+3. WebGPU. The device starts on the real GPU in Chrome. No frame drawn by the engine is confirmed yet. A light grey screenshot exists, but it may be a clear colour.
+4. Join. In node the client redeems the launch ticket, launches the game datamodel, asks `gamejoin.roblox.com/v1/join-game` and gets an answer from our server. The network handshake is not started.
+5. Baseplate. Not started.
+6. Character, camera and input. Not started. The page sends input to the client but nobody has tested it.
+
+Next: get the join script to run, write the WebSocket path for RakNet, then write the RakNet server.
+
+## Build and run
+
+- `./mk` regenerates the C and builds. `./ww` builds, runs in node and prints where it stopped. `./lg [c] N` prints the last lines of the node or Chrome log.
+- `./srv` restarts the server on 127.0.0.1:8574. `args` holds the launch arguments. The website launches the client with `--app -t TICKET -j URL`. With `--play` instead of `--app` this build ignores the ticket and opens the home page.
+- `node tools/chrome.mjs http://127.0.0.1:8574/ SECONDS shot.png > build/chrome.log` runs headless Chrome.
+- `(cd recomp && cargo build --release --offline)` rebuilds the recompiler.
+- `./rc dis ADDR` disassembles, `./rc xrefs build/xrefs.txt` refreshes the cross references, `./rc vmclass ADDR` says if a function has real VM entries, `./rc vm ADDR STEPS` traces protected code offline. `./q` searches: `d` disassembly, `c` generated C, `x` references, `s` string, `v` vtable, `mem` bytes.
+- `./dbg 'LABEL|fmt|args'` adds log lines to generated code and runs it.
+
+## How the client is changed
+
+- `gen/` is generated and never edited. The exe image sits at its own addresses in wasm memory, so an exe address is a wasm address.
+- `HAND(addr)` in `src/` replaces a whole client function.
+- `src/edits.txt` replaces ranges inside a function: `START-END C code`. The code may use registers, `M8/M16/M32(base, off)` and `goto Ladr;`. The recompiler follows those jumps.
+- `src/subst.txt` maps some imported Windows functions to web functions of ours at the call site, for example critical sections, events, file reads and heap calls. This is a compromise against the rule "no Win32 emulation layer": those call sites were not rewritten one by one. Every import without an entry stops with its name.
+- `src/patch.txt` holds byte patches applied before translation. It is empty.
+
+### Rules that cost time to learn
+
+- A replaced function must keep ebx, ebp, esi and edi. `rt_call` and `rt_callf` save them.
+- A function called from `edits.txt` sees an old `g_esp`. It must not call client code through `rt_callf`.
+- Memory that the client frees must come from its allocator `1cc1510`, which writes a tag in the last byte.
+- Write `edx` with `SGV`, never `g_edx =`, or the upper half of 64-bit returns is lost.
+- Part of the VMProtect code is only mutated: normal x86 with junk, spread over `.vmp0`, `.vmp1` and `.fixed`. The recompiler follows it. Function pointers in it have no relocation, so the recompiler also scans its immediates.
+- Real virtual code starts with `push imm; call`. A protected region ends in the native code at the byte pair `60 61` (`pusha; popa`).
+- The virtual debugger check reads `[fs:30]`, then the OS build at `+ac`, then searches a table at address 0 for the key `150df3`. To trace past it offline, run `MEM=10:4,28:150df3 ./rc vm ADDR STEPS`.
+
+## Rendering
+
+- The client's DeviceD3D11, ContextD3D11, TextureD3D11, BufferD3D11 and ShaderD3D11 methods are rewritten in `src/gfx.cpp`. They call WebGPU directly on the engine's render thread, which owns the GPUDevice and the OffscreenCanvas. There is no command recorder.
+- `src/gpu.cpp` keeps pipeline and bind group caches. `web/gpu.js` holds the JavaScript bindings. Async WebGPU calls wait through JSPI.
+- Texture loader threads commit memory textures. Those commits are queued and run on the render thread.
+- Shader pack: `build/extra/shaders/shaders_webgpu.pack`, RBXS format, WGSL made offline by `tools/shaders`. Blob: 12-byte header, nine u32 masks (uniform, storage, writable, texture, sampler, compare, image, attributes, outputs), `u32 size[16]`, `u32 kind[32]`, `u32 len`, WGSL. Bind group 0 holds buffers by slot. Group 1 holds textures and images by slot, with samplers at 32 + slot. Chrome accepted all 696 shaders as modules. Their pipelines are mostly untested.
+
+Objects:
+
+- Texture: +54 our texture, +58/+5c shadow table and count, +7c locked regions. Buffer: +3c our buffer, +48 CPU copy, +5c mapped. Shader: +30 our shader, +3c group size. Device: +80 caps.
+- Draw arguments: geometry or 0, primitive, first, base vertex, count, instances, base instance.
+- Framebuffer: +2c width, +30 height, +40 colour vector (0x14 each: texture, rc, layer, count, mip), +4c depth.
+- Geometry: +2c layout, +34 vertex buffers, +44 index buffer, +4c vertex buffer count, +50 index size.
+- Layout: +2c elements (0x14 each: stream, offset, format, semantic, index), +38 strides.
+- Program: +2c vertex, +34 pixel, +3c compute.
+- Vertex locations: position 0, normal 1, color 2 and 3, texcoord 4 to 11, semantic 4 is 12 and per instance.
+- Enums. Cull: 0 none, 1 back, 2 front. Blend: 0 one, 1 zero, 2 dst colour, 3 src alpha, 4 inv src alpha, 5 dst alpha, 6 inv dst alpha. Depth: 0 always, 1 less, 2 lequal, 3 greater, 4 gequal, 5 equal, 6 notequal. Primitive: 0 triangles, 1 lines, 2 points, 3 strip. Address: 0 wrap, 1 clamp, 2 border. Filter: 0 point, 1 linear, 2 anisotropic.
+- Vtables: Device 37bf778, Context 37c4284, Texture 37c3fbc, Buffer 37c4094, DownloadBuffer 37c3ff0, Shader 37c43f8. Abstract ones: Device 37bb100, Context 37bb084, Texture 37bbe40, Buffer 37c4418.
+
+## Join and protocol findings
+
+- `6e70c0` redeems the ticket at `auth.roblox.com/v1/authentication-ticket/redeem`, then the client logs `launchUGCGame`.
+- `b1c480` reads the join answer: `status`, `joinScript` (inline object), `joinScriptUrl`, `authenticationUrl`, `authenticationTicket`, `queuePosition`. We answer with a `joinScriptUrl`.
+- The join script is `--rbxsig4%BASE64%` followed by `\r\n` and JSON. `10be620` checks an RSA SHA-1 signature over everything after the second `%`. sig2 uses key 2, sig4 uses key 4.
+- The client's key table is at 2966544. Keys 2 to 4 are replaced with ours and the check is real. The private key is `server/keys/join.pem`, not committed.
+- `e5be90` runs the join script. The fields it reads are in `server/roblox.mjs`.
+- The CoreScript patch file keeps its real ed25519 signature check (`15f9fb0`, keys at 415ef80), which passes.
+
+## Addresses
+
+- CRT and startup: entry 269d50f, WinMain 720420, `__xi` 28c717c, `__xc` 28b6b34 to 28c7168, TLS template 574dbe0, TLS index 3ee01a8.
+- C++ runtime: memcpy 269ff50, memset 26a0570, memchr 26a0740, operator new 7197c0, malloc 1cc1510, free 1cc1690, throw 26a06ca, mutex lock 26883c4, unlock 268841f, `_Init_thread_header` 269d184.
+- std::string: assign 719860, from C string 719930, copy 719470, append 719260, move assign 7188e0, free 719a00 and 70c030.
+- Log: FLog 1cc2c80, 1cc3060, 1cc31e0, 1cc2ca0. StandardOut 10eb5b0. Format 1cc6540.
+- App: object constructor 6e38e0, pointer 3ee4760, +68 shutdown, +74 window, +90 view, +98 and +a0 options, +164 function marshaller, +1c4 "launched with --app", +1c8 deep link, +210 join script URL. Command line 6efe40, window init 6ea1a0, window procedure 71fa50, start path 6e8950, settings 190d320, base URL pointers 3f39c94 and 3f39c8c.
+- FunctionMarshaller: vtable 37a5a8c, post aa9810, process af73a0, handler af72a0. Render function ae22d0.
+- Lua: state creation 7a1c40, service setup 7d87e0, waiting scripts 7d5fb0, thread setup 7c3950.
+- Reflection: class descriptor 1a5c7b0, member 1a5cfd0, property 1a5e0f0. Names: table 41b51d4, create b57a00, look up b57a30, checked look up 18a5ac0.
+- DataModel start: 11f3050, 11ef5b0, 11f0110. DataModel patch: 15f6870, 1601260. Binary model reader a2ea30.
+- FMOD: create 1637910, init 16399c0, OS init 1d93bc0.
+- Anti-cheat: singleton bc7810, functions bc1600 to bc8c10. BadAppCheckerJob e7d4c0, MemoryCheckerJob e7e3b0.
+- `ref/virtualized_functions.txt` lists the 47 protected functions known at the start.
+
+## Stubbed, removed or bypassed
+
+Anti-tamper and anti-cheat:
+
+- The anti-tamper TLS callback 72f450 is not called. The WinMain tamper tables are skipped.
+- The anti-cheat object is not installed. The code hash object is removed.
+- VMProtect debugger checks are removed in 7d87e0 (5c163ff) and 7d5fb0 (7d64bd).
+- Caller whitelists are removed in ab28d0, ab1f40, 7c3950 and the parent setter 188fbb0. 7c57f0 has one too and is still in place.
+- 18a5ac0 is rewritten by hand. Its padded mode (dl = 1) is not written and stops.
+- Real VM entries not rewritten yet stop with `VM entry X from function Y`.
+
+System:
+
+- The network probe, process list, old log cleanup, crash upload, WebView2 and the updater are off.
+- Every registry read fails. The OS version is fixed at 10.0.19045. The region and environment are empty.
+- DPAPI tokens are stored as plain text in memory. Files are written to memory only and are gone after a reload.
+- Time zone is UTC. The C locale and en-US are the only locales. Resource strings are empty.
+- Message boxes are only logged. `signal()` does nothing. `setjmp` and SEH `__except` blocks stop.
+- AVX and x86 crypto instructions stop. The client is told the CPU has neither.
+
+HTTP:
+
+- Every URL goes to `/net/HOST/PATH` on our server. Cookies are not kept. WebSockets in the HTTP class are missing.
+- The server answers unknown hosts with 404 and logs them.
+
+Input, audio, display:
+
+- Clipboard, touch, IME and custom cursors are missing. The gamepad thread returns at once. The Oculus probe reports no headset.
+- There is no audio output. The device change watcher is off.
+- WebGPU backend: points are always 1 px, there is no wireframe fill, no border sampler, RGB5A1 is expanded, and debug markers, GPU timers and VR are dropped.
+
+Temporary, remove before the end:
+
+- Stack print in `debug_text`, "no folder for" log, late texture vtable log, thread wait watchdog.

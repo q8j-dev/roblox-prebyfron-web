@@ -35,6 +35,7 @@ u32 gfx_backbuffer(u32 w, u32 h);
 void gfx_shader_free(u32 s);
 void gfx_fetched_free(u32 d);
 void gfx_after(void);
+void web_title(u32);
 u32 timer_new(u32,u32,u32);
 u32 timer_set(u32,u32,u32,u32,u32,u32);
 u32 handle_dup(u32,u32,u32,u32,u32,u32,u32);

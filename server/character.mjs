@@ -46,6 +46,7 @@ export function character(player, parent, spawn, owner) {
     p.Color3uint8 = colors[node.properties.BrickColor] ?? colors[194];
     p.NetworkOwnerV3 = owner;
   });
+  made.owner = player;
   const part = Object.fromEntries(made.children.map((c) => [c.properties.Name, c]));
   for (const [Name, a, b, C0, C1] of joints) new Instance('Motor6D', { Name, Part0: part[a], Part1: part[b], C0, C1, MaxVelocity: 0.1 }, part[a]);
   if (available) place(load(animate)[0], made, (node, p) => { if (p.Source) p.Source = source(p.Source); });

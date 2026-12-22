@@ -114,6 +114,11 @@ export function created(instance, sent) {
   instance.create(w, sent);
   return w.done();
 }
+export function deleted(instance) {
+  const w = new Writer().u8(1);
+  reference(w, instance);
+  return w.done();
+}
 export function changed(instance, name, v) {
   const p = instance.class.properties.find((q) => q.name === name);
   instance.properties[name] = v;

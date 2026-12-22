@@ -8,6 +8,7 @@ const root = '/Applications/RobloxStudio.app/Contents/Resources/ExtraContent/scr
 const read = (f) => compile(fs.readFileSync(f, 'utf8')
   .replaceAll('GetPropertyChangedSignal("PreferredInput")', 'GetPropertyChangedSignal("KeyboardEnabled")')
   .replaceAll('UserInputService.PreferredInput', '"KeyboardAndMouse"')
+  .replaceAll('uuhhh.mp3', 'ouch.ogg')
   .replaceAll('action_falling.ogg', 'action_falling.mp3')
   .replace(/Enum\.PreferredInput\.(\w+)/g, '"$1"'), f);
 

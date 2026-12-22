@@ -258,8 +258,22 @@ class Connection {
       this.ready = true;
       return this.write(world.verified());
     }
-    if (i.kind === 'spawn') this.spawn();
+    if (i.kind === 'spawn') return this.spawn();
+    const target = this.character && [...this.character.all()].find((c) => c.id === i.target?.id);
+    if (i.kind === 'delete' && target?.class.name === 'Motor6D') {
+      target.remove();
+      return this.died();
+    }
+    if (i.name === 'NetworkOwnerChanged' && target && i.args[0] !== world.guest) return this.died();
     if (i.name !== 'SimulationRadiusChanged') console.log(JSON.stringify(i, (_, v) => (typeof v === 'bigint' ? Number(v) : v)));
+  }
+  died() {
+    this.waiting ||= setTimeout(() => {
+      this.waiting = null;
+      this.write(world.data(world.deleted(this.character)));
+      this.character.remove();
+      this.spawn();
+    }, 5000);
   }
   spawn() {
     this.character = character(this.player, world.services.Workspace, [0, 5, 0], world.guest);
@@ -270,7 +284,7 @@ class Connection {
     this.write(world.flags());
     this.write(world.definitions());
     this.write(world.globals());
-    const parts = Object.values(world.services).flatMap((s) => s.children).flatMap((i) => [...i.all()]);
+    const parts = Object.values(world.services).filter((s) => s !== world.services.Players).flatMap((s) => s.children).filter((i) => !i.owner).flatMap((i) => [...i.all()]);
     const scripts = (i) => i && ('Source' in i.properties || scripts(i.parent));
     this.write(world.data(world.joinData(parts.filter((i) => !scripts(i)))));
     for (const i of parts.filter(scripts)) this.write(world.data(world.created(i, this.strings)));
@@ -310,6 +324,7 @@ export function connect(peer) {
   const timer = setInterval(() => c?.keys && c.tick(), 500);
   peer.close = () => {
     clearInterval(timer);
+    clearTimeout(c?.waiting);
     c?.character?.remove();
     c?.player?.remove();
   };

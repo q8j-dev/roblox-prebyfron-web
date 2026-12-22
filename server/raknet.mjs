@@ -1,4 +1,7 @@
 import crypto from 'node:crypto';
+import * as world from './world.mjs';
+import { character } from './character.mjs';
+import { items, ping, pong } from './items.mjs';
 
 const magic = Buffer.from('00ffff00fefefefefdfdfdfd12345678', 'hex');
 const guid = Buffer.from('0102030405060708', 'hex');
@@ -243,8 +246,34 @@ class Connection {
       this.write(b, 0);
       return;
     }
-    if (d[0] === 0x90) console.log(unscramble(d.subarray(1)).toString('latin1').replace(/[^ -~]/g, (c) => '<' + c.charCodeAt(0).toString(16) + '>'));
-    console.log(`in ${d.length} ${d.toString('hex').slice(0, 600)}`);
+    if (d[0] === 0x90) this.welcome();
+    else if (d[0] === 0x83) for (const i of items(d)) this.item(i);
+    if (d[0] !== 0x83 && d[0] !== 0x85) console.log(`in ${d.length} ${d.toString('hex').slice(0, 600)}`);
+  }
+  item(i) {
+    if (i.kind === 'ping') return this.write(world.data(pong(i.time)));
+    if (i.kind === 'pong' && !this.ready) {
+      this.ready = true;
+      return this.write(world.verified());
+    }
+    if (i.kind === 'spawn') this.spawn();
+    if (i.name !== 'SimulationRadiusChanged') console.log(JSON.stringify(i, (_, v) => (typeof v === 'bigint' ? Number(v) : v)));
+  }
+  spawn() {
+    this.character = character(this.player, world.services.Workspace, [0, 5, 0], world.guest);
+    this.write(world.data(...[...this.character.all()].map(world.created), world.changed(this.player, 'Character', this.character)));
+  }
+  welcome() {
+    this.write(world.flags());
+    this.write(world.definitions());
+    this.write(world.globals());
+    const parts = Object.values(world.services).flatMap((s) => s.children).flatMap((i) => [...i.all()]);
+    this.write(world.data(world.joinData(parts)));
+    this.write(world.data(world.tag(12)));
+    this.player = world.player(1);
+    this.write(world.data(world.created(this.player)));
+    this.write(world.data(world.tag(13)));
+    this.write(world.data(ping()));
   }
   request(m) {
     const head = m[18];

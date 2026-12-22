@@ -101,8 +101,9 @@ pub fn learn(im: &Image, d: &mut Disco) -> bool {
     let mut rets: HashSet<u32> = HashSet::new();
     let mut rev: HashMap<u32, Vec<u32>> = HashMap::new();
     let mut w = vec![];
+    let ours = overrides("src");
     for f in d.funcs.values() {
-        if f.rets || !f.ijmp.is_empty() || !f.vm.is_empty() {
+        if ours.contains(&f.start) || f.rets || !f.ijmp.is_empty() || !f.vm.is_empty() {
             rets.insert(f.start);
             w.push(f.start);
         }

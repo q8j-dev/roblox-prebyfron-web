@@ -65,7 +65,16 @@ export const script = () => ({
   VerifiedAMP: 0,
 });
 const join = () => ({ jobId: place.gameId, status: 2, joinScriptUrl: `https://assetgame.roblox.com/Game/Join.ashx?ticketVersion=2&ticket=1`, authenticationUrl: 'https://www.roblox.com/Login/Negotiate.ashx', authenticationTicket: '1', message: null, queuePosition: 0, joinScript: script() });
+const policy = { IsSubjectToChinaPolicies: false, ArePaidRandomItemsRestricted: false, IsPaidItemTradingAllowed: true, AreAdsAllowed: false, AllowedExternalLinkReferences: [] };
+const game = { id: place.universeId, rootPlaceId: place.placeId, name: 'Baseplate', description: '', creator: { id: user.id, name: user.name, type: 'User' }, playing: 1, visits: 0, maxPlayers: 1 };
 const routes = [
+  [/^gameinternationalization\./, /^\/v1\/player-policies-client/, () => json(policy)],
+  [/^apis\./, /^\/universal-app-configuration\//, () => json({})],
+  [/^apis\./, /^\/universes\/v1\/places\/\d+\/universe/, () => json({ universeId: place.universeId })],
+  [/^games\./, /^\/v1\/games/, () => json({ data: [game] })],
+  [/^economy\./, /^\/v2\/assets\/\d+\/details/, () => json({ TargetId: place.placeId, AssetId: place.placeId, ProductId: 0, Name: game.name, Description: '', AssetTypeId: 9, Creator: { Id: user.id, Name: user.name, CreatorType: 'User', CreatorTargetId: user.id }, IconImageAssetId: 0, PriceInRobux: null, IsForSale: false, IsPublicDomain: false })],
+  [/^accountsettings\./, /^\/v1\/users\/get-blocked-users/, () => json({ blockedUserIds: [] })],
+  [/^api\./, /^\/users\/\d+\/friends/, () => json([])],
   [/^gamejoin\./, /^\/v1\/join-/, () => json(join())],
   [/^www\./, /^\/Game\/PlaceLauncher\.ashx/i, () => json(join())],
   [/^assetgame\./, /^\/Game\/Join\.ashx/i, () => signed(script())],

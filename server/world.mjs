@@ -108,7 +108,7 @@ export function joinData(instances) {
   for (const i of instances) i.write(w);
   return new Writer().u8(0x0b).u32(instances.length).bytes(compressed(w.done())).done();
 }
-export const player = (id) => new Instance('Player', { UserId: id, DisplayName: 'Player' }, services.Players);
+export const player = (id) => new Instance('Player', { Name: 'Player', UserId: id, DisplayName: 'Player', ChatPrivacyMode: 0 }, services.Players);
 export function created(instance, sent) {
   const w = new Writer().u8(2);
   instance.create(w, sent);
@@ -126,6 +126,14 @@ export function changed(instance, name, v) {
   reference(w, instance);
   w.u16(p.id).bool(false);
   value(w, p, v);
+  return w.done();
+}
+export function fired(instance, name, ...args) {
+  const e = instance.class.events.find((q) => q.name === name);
+  const w = new Writer().u8(7);
+  reference(w, instance);
+  w.u16(e.id);
+  e.args.forEach((a, i) => value(w, { name, type: a.type }, args[i]));
   return w.done();
 }
 export const tag = (n) => new Writer().u8(0x10).u32(n).done();

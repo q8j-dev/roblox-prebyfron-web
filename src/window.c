@@ -187,3 +187,13 @@ void web_title(u32 s) {
   }, p);
 }
 HAND(b64e30) { ENTER; str_new(ecx, "WebGPU"); RET(ecx); }
+HAND(ad79c0) {
+  ENTER;
+  static const char keys[] = "\0\0" "1234567890-=" "\0\0" "QWERTYUIOP[]" "\0\0" "ASDFGHJKL;'`" "\0" "\\ZXCVBNM,./" "\0" "*" "\0" " ";
+  u32 key = M32(ARG(1), 0), out = ARG(0), id = key < 0x143 ? M32(0x2965700, key * 4) : 0, scan = 0;
+  for (u32 i = 0; id && i < 0x88; i++)
+    if (M32(0x2965f98, i * 4) == id) { scan = i; break; }
+  char s[2] = {scan < sizeof keys ? keys[scan] : scan == 0x4a ? '-' : scan == 0x4e ? '+' : 0, 0};
+  str_new(out, s);
+  RETN(2, out);
+}

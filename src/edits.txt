@@ -132,3 +132,5 @@ b5d2e9-b5d2fc ;
 71d52a-71d530 if (!M32(ebp, 12) && M32(edi, 24) == M32(esi, 0x30) && M32(edi, 28) == M32(esi, 0x34)) goto L71d5a7;
 26ba9e7-26baa1b ;
 7c5839-7c583c esp-=4;M32(esp,0)=ebx;esp-=0x34;M32(esp,8)=ebx;M32(esp,4)=esi;M32(esp,0)=edi;edi=M32(ebx,8);ecx=ebp-0x20;esp-=4;M32(esp,0)=edi;ECALL(f_802380,4);goto L7c5aae;
+5c141b0-5c141ba goto L5c1424e;
+1d65011-1d65016 eax=0;

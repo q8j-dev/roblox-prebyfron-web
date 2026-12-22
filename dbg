@@ -11,4 +11,4 @@ def ins(lab,fmt,args,fn=None):
 for x in sys.argv[1:]:
     p=x.split('|'); ins(p[0],p[1],p[2],p[3] if len(p)>3 else None)
 os.system('ninja -j4 all > build/ninja.log 2>&1 || grep error build/ninja.log')
-os.system('perl -e "alarm 40; exec @ARGV" ./run > build/run.log 2>&1; grep -v "^ *at " build/run.log | tail -40 | cut -c1-600')
+os.system('perl -e "alarm %s; exec @ARGV" ./run > build/run.log 2>&1; grep -v "^ *at " build/run.log | tail -40 | cut -c1-600' % os.environ.get('A','15'))

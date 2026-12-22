@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import * as world from './world.mjs';
 import { character } from './character.mjs';
+import { said, sources } from './chat.mjs';
 import './scripts.mjs';
 import { items, ping, pong } from './items.mjs';
 
@@ -258,6 +259,10 @@ class Connection {
       return this.write(world.verified());
     }
     if (i.kind === 'spawn') return this.spawn();
+    if (i.name === 'ClientToServerMessageReplicateSignal') {
+      const reply = said(this.sources, i.args);
+      return reply && this.write(world.data(reply));
+    }
     const target = this.character && [...this.character.all()].find((c) => c.id === i.target?.id);
     if (i.kind === 'delete' && target?.class.name === 'Motor6D') {
       target.remove();
@@ -282,6 +287,8 @@ class Connection {
     this.write(world.flags());
     this.write(world.definitions());
     this.write(world.globals());
+    const settings = Object.values(world.services).flatMap((s) => Object.entries(s.properties).filter(([n]) => n !== 'Name').map(([n, v]) => world.changed(s, n, v)));
+    this.write(world.data(...settings));
     const parts = Object.values(world.services).filter((s) => s !== world.services.Players).flatMap((s) => s.children).filter((i) => !i.owner).flatMap((i) => [...i.all()]);
     const scripts = (i) => i && ('Source' in i.properties || scripts(i.parent));
     this.write(world.data(world.joinData(parts.filter((i) => !scripts(i)))));
@@ -289,6 +296,9 @@ class Connection {
     this.write(world.data(world.tag(12)));
     this.player = world.player(1);
     this.write(world.data(world.created(this.player, this.strings)));
+    this.write(world.data(...['Backpack', 'StarterGear', 'PlayerGui'].map((n) => world.created(new world.Instance(n, {}, this.player), this.strings))));
+    this.sources = sources(this.player);
+    this.write(world.data(...this.sources.map((s) => world.created(s, this.strings))));
     this.write(world.data(world.tag(13)));
     this.write(world.data(ping()));
   }
@@ -323,6 +333,7 @@ export function connect(peer) {
     clearInterval(timer);
     clearTimeout(c?.waiting);
     c?.character?.remove();
+    c?.sources?.forEach((s) => s.remove());
     c?.player?.remove();
   };
   peer.message = (d) => {

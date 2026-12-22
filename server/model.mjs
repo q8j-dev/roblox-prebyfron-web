@@ -80,6 +80,7 @@ const readers = {
   0x13: (c, n) => c.references(n),
   0x19: (c, n) => Array.from({ length: n }, () => (c.u8() ? Array.from({ length: 5 }, () => c.bytes(4).readFloatLE(0)) : null)),
   0x1a: (c, n) => { const [r, g, b] = [c.bytes(n), c.bytes(n), c.bytes(n)]; return Array.from({ length: n }, (_, i) => [r[i], g[i], b[i]]); },
+  0x1d: (c, n) => Array.from({ length: n }, () => c.string()),
   0x1b: (c, n) => c.woven(n, 8).map((v) => (v >> 1n) ^ -(v & 1n)),
 };
 

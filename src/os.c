@@ -55,3 +55,4 @@ HAND(b67320) {
 HAND(268954c) { ENTER; RET(4); }
 HAND(1cb4880) { ENTER; random_bytes(ARG(0), ARG(1)); RET(1); }
 HAND(6f2710) { ENTER; RETN(1, 0); }
+HAND(1a445e0) { ENTER; RET(0); }

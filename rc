@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /Users/q8j/Downloads/roblox_prebyfron/port/recomp/target/release/recomp /Users/q8j/Downloads/roblox_prebyfron/files/RobloxPlayerBeta.exe "$@"

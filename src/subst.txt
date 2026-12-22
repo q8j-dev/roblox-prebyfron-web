@@ -1,0 +1,96 @@
+kernel32_EnterCriticalSection lock_enter 1 v
+kernel32_LeaveCriticalSection lock_leave 1 v
+kernel32_TryEnterCriticalSection lock_try 1
+kernel32_InitializeCriticalSection lock_init 1
+kernel32_InitializeCriticalSectionAndSpinCount lock_init2 2
+kernel32_InitializeCriticalSectionEx lock_init3 3
+kernel32_DeleteCriticalSection lock_free 1 v
+kernel32_InitializeSRWLock srw_init 1 v
+kernel32_AcquireSRWLockExclusive srw_lock 1 v
+kernel32_ReleaseSRWLockExclusive srw_unlock 1 v
+kernel32_AcquireSRWLockShared srw_lock_shared 1 v
+kernel32_ReleaseSRWLockShared srw_unlock_shared 1 v
+kernel32_InitializeConditionVariable cond_init 1 v
+kernel32_WakeConditionVariable cond_wake 1 v
+kernel32_WakeAllConditionVariable cond_wake_all 1 v
+kernel32_SleepConditionVariableCS cond_wait_cs 3
+kernel32_SleepConditionVariableSRW cond_wait_srw 4
+kernel32_InitOnceBeginInitialize once_begin 4
+kernel32_InitOnceComplete once_complete 3
+kernel32_TlsAlloc tls_alloc 0
+kernel32_TlsGetValue tls_get 1
+kernel32_TlsSetValue tls_set 2
+kernel32_TlsFree tls_free 1
+kernel32_GetLastError err_get 0
+kernel32_SetLastError err_set 1 v
+kernel32_GetCurrentThreadId thread_id 0
+kernel32_GetCurrentProcessId process_id 0
+kernel32_GetCurrentThread thread_self 0
+kernel32_GetCurrentProcess process_self 0
+kernel32_Sleep time_sleep 1 v
+kernel32_SleepEx time_sleep_ex 2
+kernel32_SwitchToThread thread_yield 0
+kernel32_QueryPerformanceCounter time_counter 1
+kernel32_QueryPerformanceFrequency time_frequency 1
+kernel32_GetTickCount time_ms 0
+kernel32_GetTickCount64 time_ms64 0 d
+winmm_timeGetTime time_ms 0
+winmm_timeBeginPeriod time_period 1
+winmm_timeEndPeriod time_period 1
+kernel32_GetSystemTimeAsFileTime time_file 1 v
+kernel32_CreateEventA event_new 4
+kernel32_CreateEventW event_new 4
+kernel32_SetEvent event_set 1
+kernel32_ResetEvent event_reset 1
+kernel32_CreateSemaphoreA sem_new 4
+kernel32_CreateSemaphoreW sem_new 4
+kernel32_CreateSemaphoreExW sem_new_ex 6
+kernel32_ReleaseSemaphore sem_release 3
+kernel32_CreateMutexA mutex_new 3
+kernel32_CreateMutexW mutex_new 3
+kernel32_CreateMutexExW mutex_new_ex 4
+kernel32_ReleaseMutex mutex_release 1
+kernel32_WaitForSingleObject wait_one 2
+kernel32_WaitForSingleObjectEx wait_one_ex 3
+kernel32_WaitForMultipleObjects wait_many 4
+kernel32_WaitForMultipleObjectsEx wait_many_ex 5
+kernel32_CloseHandle handle_close 1
+kernel32_CreateThread thread_new 6
+kernel32_GetExitCodeThread thread_exit_code 2
+kernel32_SetThreadPriority thread_priority 2
+kernel32_SetThreadAffinityMask thread_affinity 2
+kernel32_ResumeThread thread_resume 1
+kernel32_ExitThread thread_exit 1 v
+kernel32_GetProcessHeap heap_self 0
+kernel32_HeapAlloc heap_alloc 3
+kernel32_HeapFree heap_free 3
+kernel32_HeapReAlloc heap_realloc 4
+kernel32_HeapSize heap_size 3
+kernel32_LocalAlloc local_alloc 2
+kernel32_LocalFree local_free 1
+kernel32_GlobalAlloc local_alloc 2
+kernel32_GlobalFree local_free 1
+kernel32_GlobalLock same 1
+kernel32_GlobalUnlock same 1
+ole32_CoTaskMemAlloc co_alloc 1
+ole32_CoTaskMemFree co_free 1 v
+kernel32_VirtualAlloc page_alloc 4
+kernel32_VirtualFree page_free 3
+kernel32_VirtualProtect page_protect 4
+kernel32_EncodePointer same 1
+kernel32_DecodePointer same 1
+kernel32_InitializeSListHead slist_init 1 v
+kernel32_InterlockedPushEntrySList slist_push 2
+kernel32_InterlockedPopEntrySList slist_pop 1
+kernel32_MultiByteToWideChar utf8_to_wide 6
+kernel32_WideCharToMultiByte wide_to_utf8 8
+kernel32_IsDebuggerPresent no_debugger 0
+kernel32_OutputDebugStringA debug_text 1 v
+kernel32_OutputDebugStringW debug_text_w 1 v
+kernel32_IsProcessorFeaturePresent cpu_feature 1
+kernel32_RaiseException raise 4 v
+advapi32_SystemFunction036 random_bytes 2
+bcrypt_BCryptGenRandom random_bytes_alg 4
+kernel32_GetSystemInfo cpu_info 1 v
+kernel32_GetNativeSystemInfo cpu_info 1 v
+kernel32_GetCurrentProcessorNumber cpu_current 0

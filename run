@@ -1,0 +1,4 @@
+#!/bin/sh
+cd "$(dirname "$0")"
+export CLIENT_FILES="${CLIENT_FILES:-$PWD/../files}"
+exec node --stack-size=4000 build/node/client.js "$@"

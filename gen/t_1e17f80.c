@@ -1,0 +1,201 @@
+#include "web.h"
+u32 f_1e179d0(u32,u32);
+u32 f_1e17b30(u32,u32);
+u32 f_1e17f80(u32,u32);
+u32 f_1e17f80(u32 ecx,u32 edx){
+u32 esp=RG(esp),eax=0,ebx=0,ebp=0,esi=0,edi=0;(void)eax;(void)ebx;(void)ebp;(void)esi;(void)edi;
+V x0={0,0,0,0};V x1={0,0,0,0};V x2={0,0,0,0};V x3={0,0,0,0};V x4={0,0,0,0};V x5={0,0,0,0};V x6={0,0,0,0};V x7={0,0,0,0};u32 fa=0,fb=0;u32 fr=0;
+L1e17f80:;
+esp-=4;M32(esp,0)=ebx;
+ebx=esp;
+esp=esp-0x8u;
+esp=esp&0xfffffff0u;
+esp=esp+0x4u;
+esp-=4;M32(esp,0)=ebp;
+ebp=M32(ebx,4);
+M32(esp,4)=ebp;
+ebp=esp;
+ecx=M32(ebx,16);
+esp=esp-0x58u;
+esp-=4;M32(esp,0)=esi;
+esp-=4;M32(esp,0)=edi;
+{u32 a=ecx,b=0x8u;u32 r=a-b;(void)r;fa=a;fb=b;}
+if((fa!=fb)){goto L1e17fb4;}
+L1e17fa3:;
+ecx=M32(ebx,8);
+CP(0x1e17fab)g_esp=esp;f_1e179d0(ecx,0);esp+=4;
+edi=M32(esp,0);esp+=4;
+esi=M32(esp,0);esp+=4;
+esp=ebp;
+ebp=M32(esp,0);esp+=4;
+esp=ebx;
+ebx=M32(esp,0);esp+=4;
+esp+=4;g_esp=esp;SG(edx);return eax;
+L1e17fb4:;
+{u32 a=ecx,b=0x10u;u32 r=a-b;(void)r;fa=a;fb=b;}
+if((fa!=fb)){goto L1e17fca;}
+L1e17fb9:;
+ecx=M32(ebx,8);
+CP(0x1e17fc1)g_esp=esp;f_1e17b30(ecx,0);esp+=4;
+edi=M32(esp,0);esp+=4;
+esi=M32(esp,0);esp+=4;
+esp=ebp;
+ebp=M32(esp,0);esp+=4;
+esp=ebx;
+ebx=M32(esp,0);esp+=4;
+esp+=4;g_esp=esp;SG(edx);return eax;
+L1e17fca:;
+eax=ecx;
+edx=(u32)((i32)eax>>31);
+eax=eax-edx;
+edi=eax;
+eax=ecx;
+edx=(u32)((i32)eax>>31);
+edx=edx&0x3u;
+{u32 n=1;u32 a=edi;u32 r=(u32)((i32)(i32)a>>n);edi=r;}
+esp-=4;M32(esp,0)=edi;
+esi=(edx+eax);
+eax=M32(ebx,12);
+{u32 n=2;u32 a=esi;u32 r=(u32)((i32)(i32)a>>n);esi=r;}
+M32(ebp-0x8u,0)=esi;
+ecx=(eax+esi*8);
+esp-=4;M32(esp,0)=ecx;
+{u32 t=M32(ebx,8);esp-=4;M32(esp,0)=t;}
+CP(0x1e17ff2)g_esp=esp;eax=f_1e17f80(0,0);esp+=4;edx=RG(edx);
+eax=M32(ebx,16);
+esp=esp+0xcu;
+ecx=M32(ebx,12);
+edx=(u32)((i32)eax>>31);
+edx=edx&0x7u;
+eax=eax+edx;
+{u32 n=3;u32 a=eax;u32 r=(u32)((i32)(i32)a>>n);eax=r;}
+eax=eax+esi;
+esi=(ecx+eax*8);
+eax=M32(ebx,8);
+eax=(eax+edi*8);
+edi=M32(ebp-0x8u,0);
+esp-=4;M32(esp,0)=edi;
+esp-=4;M32(esp,0)=esi;
+esp-=4;M32(esp,0)=eax;
+M32(ebp-0xcu,0)=eax;
+CP(0x1e1801d)g_esp=esp;eax=f_1e17f80(0,0);esp+=4;edx=RG(edx);
+ecx=M32(ebx,8);
+eax=(edi+edi*2);
+esp=esp+0xcu;
+eax=(ecx+eax*8);
+esp-=4;M32(esp,0)=edi;
+esp-=4;M32(esp,0)=esi;
+esi=eax;
+esp-=4;M32(esp,0)=esi;
+CP(0x1e18033)g_esp=esp;eax=f_1e17f80(0,0);esp+=4;edx=RG(edx);
+x0=MV(0x2a50410u,0);
+esp=esp+0xcu;
+MV(ebp-0x30u,0)=x0;
+x0=MV(0x2a50420u,0);
+MV(ebp-0x40u,0)=x0;
+{u32 a=edi,b=edi;u32 r=a&b;(void)r;fr=r;}
+if(((i32)fr<=0)){goto L1e1818d;}
+L1e18054:;
+eax=M32(ebx,8);
+edx=M32(ebp-0xcu,0);
+ecx=(eax+edi*8);
+{u32 a=edi;u32 r=a-1;edi=r;}
+M32(ebp-0x4u,0)=ecx;
+ecx=M32(ebx,12);
+{u32 n=1;u32 a=edi;u32 r=(u32)((u32)a>>n);edi=r;}
+ecx=ecx-eax;
+{u32 a=edi;u32 r=a+1;edi=r;}
+M32(ebp-0x8u,0)=edi;
+
+L1e18070:;
+x3=MV(ecx+eax,0);
+x5=MV(edx,0);
+x6=x3;
+x2=MV(esi,0);
+x1=x5;
+x6=S_shufps(x6,x3,85);
+x6=S_xorps(x6,x0);
+x7=MV(eax,0);
+x1=S_shufps(x1,x2,68);
+x0=x5;
+x0=S_shufps(x0,x2,17);
+x6=S_mulps(x6,x0);
+x0=x3;
+edi=M32(ebp-0x4u,0);
+x0=S_shufps(x0,x3,0);
+x1=S_mulps(x1,x0);
+x4=MV(edi,0);
+MV(ebp-0x50u,0)=x4;
+x6=S_addps(x6,x1);
+MV(ebp-0x20u,0)=x6;
+x1=MV(ebp-0x20u,0);
+x6=x1;
+x0=x1;
+x0=S_shufps(x0,x1,68);
+x6=S_shufps(x6,x1,238);
+x6=S_addps(x6,x0);
+x0=x7;
+x0=S_shufps(x0,x7,68);
+x7=S_shufps(x7,x7,238);
+x6=S_xorps(x6,MV(ebp-0x30u,0));
+x6=S_addps(x6,x0);
+x0=x1;
+x0=S_shufps(x0,x1,147);
+x1=S_shufps(x1,x1,57);
+x1=S_subps(x1,x0);
+x0=x4;
+x0=S_shufps(x0,x4,68);
+x4=x3;
+x4=S_shufps(x4,x3,255);
+x4=S_xorps(x4,MV(ebp-0x40u,0));
+x3=S_shufps(x3,x3,170);
+x1=S_addps(x1,x0);
+x0=x5;
+x0=S_shufps(x0,x2,187);
+x4=S_mulps(x4,x0);
+x5=S_shufps(x5,x2,238);
+x5=S_mulps(x5,x3);
+MV(ebp-0x20u,0)=x1;
+x2=MV(ebp-0x20u,0);
+x4=S_addps(x4,x5);
+x1=x4;
+x0=x4;
+x0=S_shufps(x0,x4,68);
+x1=S_shufps(x1,x4,238);
+x1=S_addps(x1,x0);
+x0=x4;
+x0=S_shufps(x0,x4,147);
+x4=S_shufps(x4,x4,57);
+x4=S_subps(x4,x0);
+x0=MV(ebp-0x50u,0);
+x0=S_shufps(x0,x0,238);
+x1=S_xorps(x1,MV(ebp-0x30u,0));
+x1=S_addps(x1,x7);
+x4=S_addps(x4,x0);
+x0=x6;
+x0=S_shufps(x0,x1,68);
+MV(eax,0)=x0;
+x0=x2;
+x0=S_shufps(x0,x4,68);
+eax=eax+0x10u;
+MV(edi,0)=x0;
+edi=edi+0x10u;
+x0=MV(ebp-0x40u,0);
+x6=S_shufps(x6,x1,238);
+MV(edx,0)=x6;
+edx=edx+0x10u;
+x2=S_shufps(x2,x4,238);
+MV(esi,0)=x2;
+esi=esi+0x10u;
+{u32 t=(ebp-0x8u);u32 b=0x1u,a=M32(t,0);u32 r=a-b;M32(t,0)=r;fa=a;fb=b;}
+M32(ebp-0x4u,0)=edi;
+if((fa!=fb)){goto L1e18070;}
+L1e1818d:;
+edi=M32(esp,0);esp+=4;
+esi=M32(esp,0);esp+=4;
+esp=ebp;
+ebp=M32(esp,0);esp+=4;
+esp=ebx;
+ebx=M32(esp,0);esp+=4;
+esp+=4;g_esp=esp;SG(edx);return eax;
+}

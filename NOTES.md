@@ -1,6 +1,6 @@
 # Roblox 0.574.0.5740446 in the browser
 
-A static x86 to C recompile of the unpacked Windows client, changed into a web client with a WebGPU renderer. The source exe is `../files/RobloxPlayerBeta.exe` and is read-only.
+A static x86 to C recompile of the unpacked Windows client, changed into a web client with a WebGPU renderer. The source exe is `../files/RobloxPlayerBeta.exe` and is read-only. `ref/RobloxPlayerBeta.exe` is a copy of it.
 
 ## State
 
@@ -90,7 +90,7 @@ Objects:
 - `6e70c0` redeems the ticket at `auth.roblox.com/v1/authentication-ticket/redeem`, then the client logs `launchUGCGame`.
 - `b1c480` reads the join answer: `status`, `joinScript` (inline object), `joinScriptUrl`, `authenticationUrl`, `authenticationTicket`, `queuePosition`. We answer with a `joinScriptUrl`.
 - The join script is `--rbxsig4%BASE64%` followed by `\r\n` and JSON. `10be620` checks an RSA SHA-1 signature over everything after the second `%`. sig2 uses key 2, sig4 uses key 4.
-- The client's key table is at 2966544. Keys 2 to 4 are replaced with ours and the check is real. The private key is `server/keys/join.pem`, not committed.
+- The client's key table is at 2966544. Keys 2 to 4 are replaced with ours and the check is real. The private key is `server/keys/join.pem`. Make new keys before other people use this build.
 - `e5be90` runs the join script. The fields it reads are in `server/roblox.mjs`.
 - The CoreScript patch file keeps its real ed25519 signature check (`15f9fb0`, keys at 415ef80), which passes.
 

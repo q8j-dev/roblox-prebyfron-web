@@ -4,13 +4,11 @@ tools/emconfig.py
 tools/shaders/vendor/
 tools/shaders/stub/spirv/src/
 __pycache__/
-ref/*.exe
+ref/RobloxPlayerBeta_unpacked.exe
 build/
 target/
-gen/
 *.o
 .DS_Store
 .ninja_log
 .ninja_deps
 build.ninja
-server/keys/

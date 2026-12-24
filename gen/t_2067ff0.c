@@ -1,0 +1,40 @@
+#include "web.h"
+u32 f_2193110(u32,u32);
+u32 f_2193290(u32,u32);
+u32 f_2067ff0(u32 ecx,u32 edx){
+u32 esp=RG(esp),eax=0,ebx=RG(ebx),ebp=0,esi=RG(esi),edi=0;(void)eax;(void)ebx;(void)ebp;(void)esi;(void)edi;
+V x0={0,0,0,0};
+L2067ff0:;
+esp-=4;M32(esp,0)=ebp;
+ebp=esp;
+esp-=4;M32(esp,0)=ecx;
+esp-=4;M32(esp,0)=esi;
+esp-=4;M32(esp,0)=edi;
+edi=ecx;
+M32(edi,0)=0x0u;
+M8(edi,4)=0x1u;
+M32(edi,8)=0x0u;
+M32(edi,12)=0xc1f00000u;
+M32(edi,16)=0x0u;
+M32(edi,20)=0x0u;
+SG(ebx);SG(esi);SG(edi);CP(0x2068023)g_esp=esp;eax=f_2193290(0,0);esp+=4;x0=g_x0;
+esi=M32(ebp,8);
+M32(ebp-0x4u,0)=x0[0];
+M32(edi,24)=esi;
+SG(ebx);SG(esi);SG(edi);CP(0x2068033)g_esp=esp;eax=f_2193110(0,0);esp+=4;x0=g_x0;
+M32(edi,28)=x0[0];
+eax=edi;
+M32(edi,32)=0x0u;
+x0=(V){0,0,0,0};
+M32(edi,36)=0xc2b40000u;
+M32(edi,40)=0x0u;
+MV(edi,44)=x0;
+x0=v_d(M32(ebp-0x4u,0));
+M32(edi,60)=x0[0];
+M32(edi,64)=esi;
+edi=M32(esp,0);esp+=4;
+esi=M32(esp,0);esp+=4;
+esp=ebp;
+ebp=M32(esp,0);esp+=4;
+esp+=8;return eax;
+}
